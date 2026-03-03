@@ -1,0 +1,163 @@
+const { Op } = require('sequelize');
+const express = require('express');
+const router = express.Router();
+const { Job, ScraperRun } = require('../../models');
+
+/**
+ * GET /api/jobs
+ * Paginated job list with filters.
+ * Query params: page, limit, platform, keyword, location, sort, dateRange
+ */
+router.get('/', async (req, res) => {
+    try {
+        const {
+            page = 1,
+            limit = 20,
+            platform,
+            keyword,
+            location,
+            sort = 'newest',
+            dateRange,
+        } = req.query;
+
+        const where = {};
+
+        if (platform) {
+            where.platform = platform;
+        }
+
+        if (keyword) {
+            where.title = { [Op.like]: `%${keyword}%` };
+        }
+
+        if (location) {
+            // Support multi-city: "Mumbai,Delhi,Pune" → OR search
+            const cities = location.split(',').map(c => c.trim()).filter(Boolean);
+            if (cities.length === 1) {
+                where.location = { [Op.like]: `%${cities[0]}%` };
+            } else if (cities.length > 1) {
+                where.location = { [Op.or]: cities.map(c => ({ [Op.like]: `%${c}%` })) };
+            }
+        }
+
+        // Date range filter
+        if (dateRange) {
+            const now = new Date();
+            let since;
+            switch (dateRange) {
+                case 'last24h':
+                    since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+                    break;
+                case 'last7d':
+                    since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                    break;
+                case 'lastMonth':
+                    since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+                    break;
+                case 'last3Months':
+                    since = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+                    break;
+            }
+            if (since) {
+                where.createdAt = { [Op.gte]: since };
+            }
+        }
+
+        const order = sort === 'oldest'
+            ? [['createdAt', 'ASC']]
+            : [['createdAt', 'DESC']];
+
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const { rows: jobs, count: total } = await Job.findAndCountAll({
+            where,
+            order,
+            limit: parseInt(limit),
+            offset,
+        });
+
+        res.json({
+            success: true,
+            data: jobs,
+            pagination: {
+                page: parseInt(page),
+                limit: parseInt(limit),
+                total,
+                totalPages: Math.ceil(total / parseInt(limit)),
+            },
+        });
+    } catch (error) {
+        console.error('Error fetching jobs:', error.message);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * GET /api/jobs/stats
+ * Job statistics — total per platform, latest scrape, etc.
+ */
+router.get('/stats', async (req, res) => {
+    try {
+        const totalJobs = await Job.count();
+
+        // Count per platform
+        const platforms = await Job.findAll({
+            attributes: [
+                'platform',
+                [require('sequelize').fn('COUNT', require('sequelize').col('id')), 'count'],
+            ],
+            group: ['platform'],
+        });
+
+        // Latest scrape run
+        const latestRun = await ScraperRun.findOne({
+            order: [['id', 'DESC']],
+        });
+
+        // Jobs scraped today
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayCount = await Job.count({
+            where: { createdAt: { [Op.gte]: today } },
+        });
+
+        res.json({
+            success: true,
+            data: {
+                totalJobs,
+                todayCount,
+                platforms: platforms.map((p) => ({
+                    platform: p.platform,
+                    count: parseInt(p.getDataValue('count')),
+                })),
+                lastScrape: latestRun
+                    ? {
+                        platform: latestRun.platform,
+                        status: latestRun.status,
+                    }
+                    : null,
+            },
+        });
+    } catch (error) {
+        console.error('Error fetching stats:', error.message);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * GET /api/jobs/:id
+ * Single job detail.
+ */
+router.get('/:id', async (req, res) => {
+    try {
+        const job = await Job.findByPk(req.params.id);
+        if (!job) {
+            return res.status(404).json({ success: false, error: 'Job not found' });
+        }
+        res.json({ success: true, data: job });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+module.exports = router;

@@ -1,0 +1,49 @@
+const { syncDatabase } = require('./models');
+const { startServer } = require('./api/server');
+const Scheduler = require('./scheduler');
+
+/**
+ * Main Entry Point
+ * 1. Syncs database models
+ * 2. Starts Express API server
+ * 3. Starts the cron scheduler
+ */
+async function main() {
+    try {
+        console.log('');
+        console.log('╔══════════════════════════════════════════╗');
+        console.log('║       🤖 Job Scraper Bot v2.0            ║');
+        console.log('╚══════════════════════════════════════════╝');
+        console.log('');
+
+        // 1. Sync database
+        await syncDatabase();
+
+        // 2. Start API server
+        startServer();
+
+        // 3. Start scheduler
+        const scheduler = new Scheduler();
+        scheduler.start();
+
+        console.log('\n🎯 Bot is running! Press Ctrl+C to stop.\n');
+
+        // Graceful shutdown
+        process.on('SIGINT', () => {
+            console.log('\n🛑 Shutting down...');
+            scheduler.stop();
+            process.exit(0);
+        });
+
+        process.on('SIGTERM', () => {
+            console.log('\n🛑 Shutting down...');
+            scheduler.stop();
+            process.exit(0);
+        });
+    } catch (error) {
+        console.error('❌ Failed to start:', error.message);
+        process.exit(1);
+    }
+}
+
+main();

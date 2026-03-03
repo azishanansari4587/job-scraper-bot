@@ -1,0 +1,6 @@
+node_modules/
+.env
+jobs_data.json
+dashboard/node_modules/
+dashboard/dist/
+*.log

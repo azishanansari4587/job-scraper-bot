@@ -1,0 +1,45 @@
+const express = require('express');
+const cors = require('cors');
+const config = require('../config/env');
+const jobRoutes = require('./routes/jobRoutes');
+const scrapeRoutes = require('./routes/scrapeRoutes');
+
+function createServer() {
+    const app = express();
+
+    // Middleware
+    app.use(cors());
+    app.use(express.json());
+
+    // Health check
+    app.get('/api/health', (req, res) => {
+        res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    });
+
+    // Routes
+    app.use('/api/jobs', jobRoutes);
+    app.use('/api/scrape', scrapeRoutes);
+
+    // 404 handler
+    app.use((req, res) => {
+        res.status(404).json({ success: false, error: 'Route not found' });
+    });
+
+    // Global error handler
+    app.use((err, req, res, next) => {
+        console.error('Unhandled error:', err);
+        res.status(500).json({ success: false, error: 'Internal server error' });
+    });
+
+    return app;
+}
+
+function startServer() {
+    const app = createServer();
+    app.listen(config.api.port, () => {
+        console.log(`🌐 API server running on http://localhost:${config.api.port}`);
+    });
+    return app;
+}
+
+module.exports = { createServer, startServer };
