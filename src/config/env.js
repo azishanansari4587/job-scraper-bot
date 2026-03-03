@@ -6,7 +6,7 @@ module.exports = {
     host: process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.DB_PORT || '3306'),
     user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
+    password: process.env.DB_PASSWORD || 'Zis4587860@',
     name: process.env.DB_NAME || 'job_bot_db',
   },
   api: {
@@ -30,5 +30,10 @@ module.exports = {
   telegram: {
     botToken: process.env.TELEGRAM_BOT_TOKEN || '',
     chatId: process.env.TELEGRAM_CHAT_ID || '',
+  },
+  ollama: {
+    apiKey: process.env.OLLAMA_API_KEY || 'bc0dc0b473534b5dae739351ef74e1bc.Jw0jXzRbmW1GnDfAaVUsK7ag',
+    baseUrl: process.env.OLLAMA_BASE_URL || 'https://api.ollama.ai/v1',
+    model: process.env.OLLAMA_MODEL || 'llama2',
   },
 };

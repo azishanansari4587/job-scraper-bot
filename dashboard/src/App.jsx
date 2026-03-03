@@ -2,9 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import StatsBar from './components/StatsBar';
 import Filters from './components/Filters';
 import JobTable from './components/JobTable';
+import ResumeProfile from './components/ResumeProfile';
+import ResumeManager from './components/ResumeManager';
 import { fetchJobs, fetchStats, triggerScrape } from './services/api';
 
 export default function App() {
+    const [activeTab, setActiveTab] = useState('jobs'); // 'jobs' | 'resume'
     const [jobs, setJobs] = useState([]);
     const [stats, setStats] = useState(null);
     const [pagination, setPagination] = useState({});
@@ -50,15 +53,19 @@ export default function App() {
     };
 
     useEffect(() => {
-        const timer = setTimeout(() => {
-            loadJobs();
-        }, 300); // debounce typing
-        return () => clearTimeout(timer);
-    }, [loadJobs]);
+        if (activeTab === 'jobs') {
+            const timer = setTimeout(() => {
+                loadJobs();
+            }, 300); // debounce typing
+            return () => clearTimeout(timer);
+        }
+    }, [loadJobs, activeTab]);
 
     useEffect(() => {
-        loadStats();
-    }, []);
+        if (activeTab === 'jobs') {
+            loadStats();
+        }
+    }, [activeTab]);
 
     const handleScrape = async () => {
         setScraping(true);
@@ -71,8 +78,10 @@ export default function App() {
             });
             showToast(`✅ ${result.message}`);
             // Refresh
-            loadJobs();
-            loadStats();
+            if (activeTab === 'jobs') {
+                loadJobs();
+                loadStats();
+            }
         } catch (err) {
             showToast('❌ Scraping failed. Check the server logs.');
         } finally {
@@ -97,41 +106,78 @@ export default function App() {
         <div className="app">
             {/* Sidebar */}
             <aside className="sidebar">
-                <Filters
-                    filters={filters}
-                    setFilters={setFilters}
-                    stats={stats}
-                    onScrape={handleScrape}
-                    scraping={scraping}
-                />
+                <div className="sidebar-nav">
+                    <button
+                        className={`nav-btn ${activeTab === 'jobs' ? 'active' : ''}`}
+                        onClick={() => setActiveTab('jobs')}
+                    >
+                        💼 Job Listings
+                    </button>
+                    <button
+                        className={`nav-btn ${activeTab === 'resume' ? 'active' : ''}`}
+                        onClick={() => setActiveTab('resume')}
+                    >
+                        📝 AI Resume Profile
+                    </button>
+                    <button
+                        className={`nav-btn ${activeTab === 'static' ? 'active' : ''}`}
+                        onClick={() => setActiveTab('static')}
+                    >
+                        📑 Static PDFs
+                    </button>
+                </div>
+
+                <hr className="nav-divider" />
+
+                {activeTab === 'jobs' && (
+                    <Filters
+                        filters={filters}
+                        setFilters={setFilters}
+                        stats={stats}
+                        onScrape={handleScrape}
+                        scraping={scraping}
+                    />
+                )}
             </aside>
 
             {/* Main Content */}
             <main className="main-content">
-                <div className="page-header">
-                    <div>
-                        <h2>📋 Job Dashboard</h2>
-                        <p className="subtitle">
-                            Real-time scraped jobs from LinkedIn, Indeed, Internshala & Wellfound
-                        </p>
-                    </div>
-                    <div className="header-actions">
-                        <button className="btn btn-ghost" onClick={() => { loadJobs(); loadStats(); }}>
-                            🔄 Refresh
-                        </button>
-                    </div>
-                </div>
+                {activeTab === 'jobs' && (
+                    <>
+                        <div className="page-header">
+                            <div>
+                                <h2>📋 Job Dashboard</h2>
+                                <p className="subtitle">
+                                    Real-time scraped jobs from LinkedIn, Indeed, Internshala & Wellfound
+                                </p>
+                            </div>
+                            <div className="header-actions">
+                                <button className="btn btn-ghost" onClick={() => { loadJobs(); loadStats(); }}>
+                                    🔄 Refresh
+                                </button>
+                            </div>
+                        </div>
 
-                <StatsBar stats={stats} loading={statsLoading} />
+                        <StatsBar stats={stats} loading={statsLoading} />
 
-                <JobTable
-                    jobs={jobs}
-                    loading={loading}
-                    pagination={pagination}
-                    onPageChange={handlePageChange}
-                    onLimitChange={handleLimitChange}
-                    currentLimit={filters.limit}
-                />
+                        <JobTable
+                            jobs={jobs}
+                            loading={loading}
+                            pagination={pagination}
+                            onPageChange={handlePageChange}
+                            onLimitChange={handleLimitChange}
+                            currentLimit={filters.limit}
+                        />
+                    </>
+                )}
+
+                {activeTab === 'resume' && (
+                    <ResumeProfile showToast={showToast} />
+                )}
+
+                {activeTab === 'static' && (
+                    <ResumeManager showToast={showToast} />
+                )}
             </main>
 
             {/* Toast */}

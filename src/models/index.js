@@ -1,7 +1,8 @@
 const sequelize = require('../config/database');
 const Job = require('./Job');
 const ScraperRun = require('./ScraperRun');
-
+const UserProfile = require('./UserProfile');
+const Resume = require('./Resume');
 
 // No associations — the DB does not have a scraperRunId foreign key in jobs
 
@@ -25,5 +26,7 @@ module.exports = {
     sequelize,
     Job,
     ScraperRun,
+    UserProfile,
+    Resume,
     syncDatabase,
 };

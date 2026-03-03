@@ -48,6 +48,11 @@ const Job = sequelize.define('Job', {
         type: DataTypes.ENUM('new', 'applied', 'rejected', 'interview'),
         defaultValue: 'new',
     },
+    autoApplied: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+        field: 'auto_applied',
+    },
     createdAt: {
         type: DataTypes.DATE,
         field: 'created_at',

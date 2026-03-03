@@ -19,6 +19,8 @@ function createServer() {
     // Routes
     app.use('/api/jobs', jobRoutes);
     app.use('/api/scrape', scrapeRoutes);
+    app.use('/api/profile', require('./routes/profileRoutes'));
+    app.use('/api/resumes', require('./routes/resumeRoutes'));
 
     // 404 handler
     app.use((req, res) => {

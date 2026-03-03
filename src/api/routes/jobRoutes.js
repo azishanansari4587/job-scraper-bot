@@ -1,7 +1,9 @@
 const { Op } = require('sequelize');
 const express = require('express');
 const router = express.Router();
-const { Job, ScraperRun } = require('../../models');
+const { Job, ScraperRun, UserProfile } = require('../../models');
+const { generateResumeForJob } = require('../services/resumeService');
+const AutoApplier = require('../../scrapers/AutoApplier');
 
 /**
  * GET /api/jobs
@@ -155,6 +157,60 @@ router.get('/:id', async (req, res) => {
             return res.status(404).json({ success: false, error: 'Job not found' });
         }
         res.json({ success: true, data: job });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * POST /api/jobs/:id/generate-resume
+ * Generate a tailored ATS-friendly resume for the given job.
+ */
+router.post('/:id/generate-resume', async (req, res) => {
+    try {
+        const job = await Job.findByPk(req.params.id);
+        if (!job) {
+            return res.status(404).json({ success: false, error: 'Job not found' });
+        }
+
+        let profile = await UserProfile.findOne();
+        if (!profile) {
+            return res.status(400).json({ success: false, error: 'User profile not found. Please set it up first.' });
+        }
+
+        const resumePath = await generateResumeForJob(profile, job);
+
+        res.json({ success: true, message: 'Resume generated successfully', path: resumePath });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * POST /api/jobs/:id/apply
+ * Auto-apply to the job using the dynamic resume generator.
+ */
+router.post('/:id/apply', async (req, res) => {
+    try {
+        const job = await Job.findByPk(req.params.id);
+        if (!job) {
+            return res.status(404).json({ success: false, error: 'Job not found' });
+        }
+
+        let profile = await UserProfile.findOne();
+        if (!profile) {
+            return res.status(400).json({ success: false, error: 'User profile not found. Please set it up first.' });
+        }
+
+        const result = await AutoApplier.apply(job, profile);
+
+        if (result.success) {
+            job.autoApplied = true;
+            job.status = 'applied';
+            await job.save();
+        }
+
+        res.json({ success: result.success, message: result.message || 'Auto-apply attempted', data: result, job });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }

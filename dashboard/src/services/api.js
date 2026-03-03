@@ -53,3 +53,70 @@ export async function fetchPlatforms() {
     const { data } = await api.get('/scrape/platforms');
     return data;
 }
+
+/**
+ * Fetch the user's resume profile.
+ */
+export async function fetchProfile() {
+    const { data } = await api.get('/profile');
+    return data;
+}
+
+/**
+ * Update the user's resume profile.
+ */
+export async function updateProfile(profileData) {
+    const { data } = await api.post('/profile', profileData);
+    return data;
+}
+
+/**
+ * Fetch all static uploaded resumes.
+ */
+export async function fetchResumes() {
+    const { data } = await api.get('/resumes');
+    return data;
+}
+
+/**
+ * Upload a new static PDF resume.
+ */
+export async function uploadResume(file) {
+    const formData = new FormData();
+    formData.append('resume', file);
+
+    const { data } = await api.post('/resumes/upload', formData);
+    return data;
+}
+
+/**
+ * Delete a static resume.
+ */
+export async function deleteResume(id) {
+    const { data } = await api.delete(`/resumes/${id}`);
+    return data;
+}
+
+/**
+ * Fetch a single static resume (including its parsed text).
+ */
+export async function getResume(id) {
+    const { data } = await api.get(`/resumes/${id}`);
+    return data;
+}
+
+/**
+ * Update the parsed text of a static resume.
+ */
+export async function updateResumeText(id, parsedText) {
+    const { data } = await api.put(`/resumes/${id}`, { parsedText });
+    return data;
+}
+
+/**
+ * Trigger ATS analysis on a specific resume.
+ */
+export async function analyzeResume(id) {
+    const { data } = await api.post(`/resumes/${id}/analyze`);
+    return data;
+}
