@@ -61,10 +61,11 @@ class BaseScraper {
 
             const jobs = await this.extractJobs(this.page, keyword, location);
 
-            // Tag each job with the platform
+            // Tag each job with the platform + auto-extract email from description
             const taggedJobs = jobs.map((job) => ({
                 ...job,
                 source: this.platformName,
+                email: job.email || this.extractEmail(job.description) || null,
             }));
 
             await run.update({
@@ -82,6 +83,18 @@ class BaseScraper {
         } finally {
             if (this.browser) await this.browser.close();
         }
+    }
+
+    /**
+     * Extract the first email address found in a block of text.
+     * Scrapers can call this on job description text to find HR/company emails.
+     * @param {string} text - raw text to search (e.g. job description HTML or innerText)
+     * @returns {string|null} the email address or null
+     */
+    extractEmail(text) {
+        if (!text) return null;
+        const match = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+        return match ? match[0] : null;
     }
 
     /** Override to customize wait time after page load (ms) */

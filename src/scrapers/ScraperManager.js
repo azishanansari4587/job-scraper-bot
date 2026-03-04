@@ -9,6 +9,7 @@ const DiceScraper = require('./DiceScraper');
 const BaytScraper = require('./BaytScraper');
 const GulfTalentScraper = require('./GulfTalentScraper');
 const NaukriGulfScraper = require('./NaukriGulfScraper');
+const CustomScraper = require('./CustomScraper');
 
 /**
  * ScraperManager — Orchestrates all registered scrapers.
@@ -68,6 +69,16 @@ class ScraperManager {
     }
 
     /**
+     * Run the custom URL scraper.
+     */
+    async runCustom(url) {
+        console.log(`\n🚀 Starting custom scrape for URL: "${url}"...\n`);
+        const scraper = new CustomScraper();
+        const jobs = await scraper.scrapeUrl(url);
+        return await this.saveJobs(jobs);
+    }
+
+    /**
      * Save jobs to DB, skipping duplicates.
      */
     async saveJobs(jobs) {
@@ -85,6 +96,7 @@ class ScraperManager {
                         salaryRange: job.salary || null,
                         description: job.description || null,
                         postedAt: job.postedAt || null,
+                        email: job.email || null,
                     },
                 });
                 if (created) saved.push(record);

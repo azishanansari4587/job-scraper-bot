@@ -34,6 +34,7 @@ export default function JobTable({ jobs, loading, pagination, onPageChange, onLi
                     <tr>
                         <th>#</th>
                         <th>Job Title</th>
+                        <th>Email</th>
                         <th>Location</th>
                         <th>Salary</th>
                         <th>Platform</th>
@@ -50,6 +51,12 @@ export default function JobTable({ jobs, loading, pagination, onPageChange, onLi
                             <td>
                                 <div className="job-title">{job.title}</div>
                                 <div className="job-company">🏢 {job.company || 'Unknown'}</div>
+                            </td>
+                            <td>
+                                {job.email
+                                    ? <a href={`mailto:${job.email}`} style={{ color: 'var(--accent)', textDecoration: 'none', fontSize: '12px', fontWeight: 500 }} title={job.email}>📧 {job.email.length > 22 ? job.email.slice(0, 22) + '…' : job.email}</a>
+                                    : <span style={{ color: 'var(--text-muted)' }}>—</span>
+                                }
                             </td>
                             <td>
                                 <div className="job-location">📍 {job.location || 'Remote'}</div>

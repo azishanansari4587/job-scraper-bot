@@ -53,6 +53,11 @@ const Job = sequelize.define('Job', {
         defaultValue: false,
         field: 'auto_applied',
     },
+    email: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+        defaultValue: null,
+    },
     createdAt: {
         type: DataTypes.DATE,
         field: 'created_at',

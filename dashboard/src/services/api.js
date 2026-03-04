@@ -47,6 +47,14 @@ export async function triggerScrape({ platform, keyword, location } = {}) {
 }
 
 /**
+ * Trigger a manual scrape on a custom URL.
+ */
+export async function triggerCustomScrape(url) {
+    const { data } = await api.post('/scrape/custom', { url });
+    return data;
+}
+
+/**
  * Fetch available platforms.
  */
 export async function fetchPlatforms() {
@@ -118,5 +126,27 @@ export async function updateResumeText(id, parsedText) {
  */
 export async function analyzeResume(id) {
     const { data } = await api.post(`/resumes/${id}/analyze`);
+    return data;
+}
+
+// ─── SCHEDULES ───
+
+export async function fetchSchedules() {
+    const { data } = await api.get('/schedules');
+    return data;
+}
+
+export async function createSchedule(scheduleData) {
+    const { data } = await api.post('/schedules', scheduleData);
+    return data;
+}
+
+export async function updateSchedule(id, scheduleData) {
+    const { data } = await api.put(`/schedules/${id}`, scheduleData);
+    return data;
+}
+
+export async function deleteSchedule(id) {
+    const { data } = await api.delete(`/schedules/${id}`);
     return data;
 }

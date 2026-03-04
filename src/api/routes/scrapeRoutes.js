@@ -37,6 +37,37 @@ router.post('/', async (req, res) => {
 });
 
 /**
+ * POST /api/scrape/custom
+ * Trigger a scrape on a custom website URL.
+ * Body: { url }
+ */
+router.post('/custom', async (req, res) => {
+    try {
+        const { url } = req.body;
+        if (!url) {
+            return res.status(400).json({ success: false, error: 'URL is required' });
+        }
+
+        // Add protocol if missing
+        let targetUrl = url;
+        if (!/^https?:\/\//i.test(targetUrl)) {
+            targetUrl = 'https://' + targetUrl;
+        }
+
+        const jobs = await scraperManager.runCustom(targetUrl);
+
+        res.json({
+            success: true,
+            message: `Custom scrape complete. Found ${jobs.length} jobs.`,
+            jobsCount: jobs.length,
+        });
+    } catch (error) {
+        console.error('Custom scrape error:', error.message);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
  * GET /api/scrape/platforms
  * List available scraper platforms.
  */

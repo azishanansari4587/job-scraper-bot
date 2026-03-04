@@ -31,6 +31,8 @@ export default function Filters({ filters, setFilters, stats, onScrape, scraping
     const platforms = stats?.platforms || [];
     const [selectedCountry, setSelectedCountry] = useState('');
     const [selectedCities, setSelectedCities] = useState([]);
+    const [customUrl, setCustomUrl] = useState('');
+    const [customScraping, setCustomScraping] = useState(false);
 
     const availableCities = useMemo(() => {
         if (!selectedCountry || selectedCountry === 'Remote') return [];
@@ -108,6 +110,46 @@ export default function Filters({ filters, setFilters, stats, onScrape, scraping
                         </button>
                     ))}
                 </div>
+            </div>
+
+            {/* Custom Website Scraper */}
+            <div className="filter-section custom-scrape-section">
+                <h3>Try Any Website / Startup</h3>
+                <p style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '10px' }}>
+                    Paste a career page URL (like linear.app/careers) and our AI will try to extract the jobs.
+                </p>
+                <div className="filter-group">
+                    <input
+                        className="filter-input"
+                        type="url"
+                        placeholder="https://example.com/careers"
+                        value={customUrl}
+                        onChange={(e) => setCustomUrl(e.target.value)}
+                    />
+                </div>
+                <button
+                    className="btn btn-primary"
+                    style={{ width: '100%', background: 'linear-gradient(to right, #8b5cf6, #3b82f6)' }}
+                    onClick={async () => {
+                        if (!customUrl) return;
+                        setCustomScraping(true);
+                        try {
+                            const { triggerCustomScrape } = await import('../services/api');
+                            const result = await triggerCustomScrape(customUrl);
+                            // Need to notify parent to reload jobs
+                            if (result.success) onScrape({ isCustom: true, message: result.message });
+                        } catch (err) {
+                            console.error(err);
+                            onScrape({ isCustom: true, error: true }); // trigger toast in parent
+                        } finally {
+                            setCustomScraping(false);
+                            setCustomUrl('');
+                        }
+                    }}
+                    disabled={customScraping || !customUrl}
+                >
+                    {customScraping ? '✨ Extracting Jobs...' : '✨ Scrape Custom URL'}
+                </button>
             </div>
 
             {/* Search & Filters */}
@@ -222,6 +264,7 @@ function getPlatformIcon(platform) {
         Bayt: '🌙',
         GulfTalent: '🏖️',
         NaukriGulf: '🔶',
+        Custom: '🌐',
     };
-    return icons[platform] || '🌐';
+    return icons[platform] || '🌍';
 }

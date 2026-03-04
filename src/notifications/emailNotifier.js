@@ -5,71 +5,113 @@ const config = require('../config/env');
  * Email Notifier — Sends daily digest of new jobs via Nodemailer.
  */
 class EmailNotifier {
-    constructor() {
-        this.transporter = null;
-        this.enabled = !!(config.email.user && config.email.pass && config.email.to);
+  constructor() {
+    this.transporter = null;
+    this.enabled = !!(config.email.user && config.email.pass && config.email.to);
+  }
+
+  initialize() {
+    if (!this.enabled) {
+      console.log('📧 Email notifications disabled (no SMTP credentials in .env)');
+      return;
     }
 
-    initialize() {
-        if (!this.enabled) {
-            console.log('📧 Email notifications disabled (no SMTP credentials in .env)');
-            return;
-        }
+    this.transporter = nodemailer.createTransport({
+      host: config.email.host,
+      port: config.email.port,
+      secure: config.email.port === 465,
+      auth: {
+        user: config.email.user,
+        pass: config.email.pass,
+      },
+    });
 
+    console.log('📧 Email notifier initialized');
+  }
+
+  /**
+   * Send daily digest email with new jobs.
+   * @param {Array} jobs - Array of Job model instances
+   */
+  async sendDailyDigest(jobs) {
+    if (!this.enabled || !this.transporter) {
+      console.log('📧 Email skipped (not configured)');
+      return;
+    }
+
+    if (!jobs || jobs.length === 0) {
+      console.log('📧 No new jobs to email');
+      return;
+    }
+
+    const html = this.buildEmailHTML(jobs);
+
+    try {
+      await this.transporter.sendMail({
+        from: `"Job Scraper Bot 🤖" <${config.email.user}>`,
+        to: config.email.to,
+        subject: `🔔 ${jobs.length} New Jobs Found — ${new Date().toLocaleDateString('en-IN')}`,
+        html,
+      });
+      console.log(`📧 Daily digest sent to ${config.email.to} (${jobs.length} jobs)`);
+    } catch (error) {
+      console.error('📧 Email send error:', error.message);
+    }
+  }
+
+  /**
+   * Send a scheduled scrape digest to a specific user email.
+   * @param {string} toEmail - The recipient email
+   * @param {Array} jobs - Array of Job model instances
+   * @param {string} keyword - The keyword that was scraped
+   */
+  async sendToUser(toEmail, jobs, keyword) {
+    if (!this.transporter) {
+      // Initialize on-the-fly if not already done
+      if (config.email.user && config.email.pass) {
         this.transporter = nodemailer.createTransport({
-            host: config.email.host,
-            port: config.email.port,
-            secure: config.email.port === 465,
-            auth: {
-                user: config.email.user,
-                pass: config.email.pass,
-            },
+          host: config.email.host,
+          port: config.email.port,
+          secure: config.email.port === 465,
+          auth: { user: config.email.user, pass: config.email.pass },
         });
-
-        console.log('📧 Email notifier initialized');
+      } else {
+        console.log('📧 Cannot send to user — no SMTP credentials');
+        return;
+      }
     }
 
-    /**
-     * Send daily digest email with new jobs.
-     * @param {Array} jobs - Array of Job model instances
-     */
-    async sendDailyDigest(jobs) {
-        if (!this.enabled || !this.transporter) {
-            console.log('📧 Email skipped (not configured)');
-            return;
-        }
-
-        if (!jobs || jobs.length === 0) {
-            console.log('📧 No new jobs to email');
-            return;
-        }
-
-        const html = this.buildEmailHTML(jobs);
-
-        try {
-            await this.transporter.sendMail({
-                from: `"Job Scraper Bot 🤖" <${config.email.user}>`,
-                to: config.email.to,
-                subject: `🔔 ${jobs.length} New Jobs Found — ${new Date().toLocaleDateString('en-IN')}`,
-                html,
-            });
-            console.log(`📧 Daily digest sent to ${config.email.to} (${jobs.length} jobs)`);
-        } catch (error) {
-            console.error('📧 Email send error:', error.message);
-        }
+    if (!jobs || jobs.length === 0) {
+      console.log(`📧 No new jobs for "${keyword}" to email to ${toEmail}`);
+      return;
     }
 
-    buildEmailHTML(jobs) {
-        const platformGroups = {};
-        jobs.forEach((job) => {
-            const p = job.platform || 'Other';
-            if (!platformGroups[p]) platformGroups[p] = [];
-            platformGroups[p].push(job);
-        });
+    const html = this.buildEmailHTML(jobs);
 
-        let rows = '';
-        jobs.slice(0, 50).forEach((job, i) => {
-            rows += `
+    try {
+      await this.transporter.sendMail({
+        from: `"ScrapeMind AI ⚡" <${config.email.user}>`,
+        to: toEmail,
+        subject: `⚡ ${jobs.length} New "${keyword}" Jobs — ${new Date().toLocaleDateString('en-IN')}`,
+        html,
+      });
+      console.log(`📧 Scheduled digest sent to ${toEmail} (${jobs.length} "${keyword}" jobs)`);
+    } catch (error) {
+      console.error(`📧 Email to ${toEmail} failed:`, error.message);
+    }
+  }
+
+  buildEmailHTML(jobs) {
+    const platformGroups = {};
+    jobs.forEach((job) => {
+      const p = job.platform || 'Other';
+      if (!platformGroups[p]) platformGroups[p] = [];
+      platformGroups[p].push(job);
+    });
+
+    let rows = '';
+    jobs.slice(0, 50).forEach((job, i) => {
+      rows += `
         <tr style="border-bottom: 1px solid #2d2d2d;">
           <td style="padding: 12px; color: #e0e0e0;">${i + 1}</td>
           <td style="padding: 12px;">
@@ -84,13 +126,13 @@ class EmailNotifier {
             </span>
           </td>
         </tr>`;
-        });
+    });
 
-        const platformSummary = Object.entries(platformGroups)
-            .map(([p, list]) => `<span style="margin-right:16px;"><strong>${p}</strong>: ${list.length}</span>`)
-            .join(' ');
+    const platformSummary = Object.entries(platformGroups)
+      .map(([p, list]) => `<span style="margin-right:16px;"><strong>${p}</strong>: ${list.length}</span>`)
+      .join(' ');
 
-        return `
+    return `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 900px; margin: 0 auto; background: #0f0f1a; color: #ffffff; border-radius: 12px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #6c63ff, #3b82f6); padding: 30px; text-align: center;">
         <h1 style="margin: 0; font-size: 24px;">🤖 Job Scraper Bot — Daily Digest</h1>
@@ -127,7 +169,7 @@ class EmailNotifier {
         Sent by Job Scraper Bot • ${new Date().toISOString()}
       </div>
     </div>`;
-    }
+  }
 }
 
 module.exports = EmailNotifier;

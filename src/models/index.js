@@ -3,6 +3,8 @@ const Job = require('./Job');
 const ScraperRun = require('./ScraperRun');
 const UserProfile = require('./UserProfile');
 const Resume = require('./Resume');
+const Newsletter = require('./Newsletter');
+const Schedule = require('./Schedule');
 
 // No associations — the DB does not have a scraperRunId foreign key in jobs
 
@@ -14,7 +16,7 @@ async function syncDatabase() {
     try {
         await sequelize.authenticate();
         console.log('✅ Database connection established.');
-        await sequelize.sync();
+        await sequelize.sync({ alter: true });
         console.log('✅ All models synced.');
     } catch (error) {
         console.error('❌ Database sync failed:', error.message);
@@ -28,5 +30,7 @@ module.exports = {
     ScraperRun,
     UserProfile,
     Resume,
+    Newsletter,
+    Schedule,
     syncDatabase,
 };
