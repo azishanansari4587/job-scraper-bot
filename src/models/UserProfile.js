@@ -7,6 +7,12 @@ const UserProfile = sequelize.define('UserProfile', {
         autoIncrement: true,
         primaryKey: true,
     },
+    userId: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+        field: 'user_id',
+        unique: true,
+    },
     name: {
         type: DataTypes.STRING(255),
         allowNull: false,

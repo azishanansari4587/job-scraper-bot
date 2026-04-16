@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import StatsBar from './components/StatsBar';
-import Filters from './components/Filters';
+import AdvancedFilters from './components/AdvancedFilters';
 import JobTable from './components/JobTable';
 import ResumeProfile from './components/ResumeProfile';
 import ResumeManager from './components/ResumeManager';
+import ResumeBuilder from './components/ResumeBuilder';
+import MockInterview from './components/MockInterview';
 import ScheduleManager from './components/ScheduleManager';
 import { fetchJobs, fetchStats, triggerScrape } from './services/api';
 import { UserButton, useUser } from '@clerk/clerk-react';
-import { Sun, Moon, Zap } from 'lucide-react';
+import { Sun, Moon, Zap, Menu, X } from 'lucide-react';
 
 export default function Dashboard() {
     const { user } = useUser();
@@ -19,8 +22,12 @@ export default function Dashboard() {
     const [statsLoading, setStatsLoading] = useState(true);
     const [scraping, setScraping] = useState(false);
     const [toast, setToast] = useState(null);
+
+    // Mobile Drawer State
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
     const [filters, setFilters] = useState({
-        page: 1, limit: 20, platform: '', keyword: '', location: '', sort: 'newest', dateRange: '',
+        page: 1, limit: 20, platform: '', keyword: '', location: '', sort: 'newest', dateRange: '', country: '', city: ''
     });
 
     // Theme toggle (synced with Navbar via localStorage)
@@ -117,45 +124,112 @@ export default function Dashboard() {
     };
 
     return (
-        <div style={{ display: 'flex', minHeight: '100vh' }}>
-            <aside style={{ width: '300px', minWidth: '300px', background: 'var(--bg-secondary)', borderRight: '1px solid var(--border-glass)', padding: '24px 20px', display: 'flex', flexDirection: 'column', gap: '24px', position: 'fixed', top: 0, left: 0, bottom: 0, overflowY: 'auto', zIndex: 10 }}>
-                {/* Branding Logo Area */}
-                <div className="brand mb-6 px-2 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-                        <Zap size={20} className="fill-white" />
+        <div className="flex flex-col md:flex-row min-h-screen bg-[var(--bg-primary)]">
+
+            {/* --- MOBILE HEADER & FAB --- */}
+            <div className="md:hidden flex items-center justify-between p-4 bg-[var(--bg-card)] border-b border-[var(--border-glass)] sticky top-0 z-40 shadow-sm">
+                <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+                        <Zap size={16} className="fill-white" />
                     </div>
                     <div>
-                        <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">ScrapeMind</h1>
-                        <p className="text-[10px] uppercase tracking-widest font-bold text-blue-600 dark:text-blue-400">AI Agent</p>
+                        <h1 className="text-lg font-black text-slate-900 dark:text-white tracking-tight leading-tight">ScrapeMind</h1>
                     </div>
                 </div>
-
-                <div className="sidebar-nav pt-2">
-                    <button className={`nav-btn ${activeTab === 'jobs' ? 'active' : ''}`} onClick={() => setActiveTab('jobs')}>
-                        💼 Job Listings
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={toggleTheme}
+                        className="theme-toggle-btn w-8 h-8 !rounded-lg"
+                    >
+                        {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
                     </button>
-                    <button className={`nav-btn ${activeTab === 'resume' ? 'active' : ''}`} onClick={() => setActiveTab('resume')}>
-                        📝 AI Resume Profile
-                    </button>
-                    <button className={`nav-btn ${activeTab === 'static' ? 'active' : ''}`} onClick={() => setActiveTab('static')}>
-                        📑 Static PDFs
-                    </button>
-                    <button className={`nav-btn ${activeTab === 'schedules' ? 'active' : ''}`} onClick={() => setActiveTab('schedules')}>
-                        ⏰ Schedules
+                    <UserButton />
+                    <button
+                        onClick={() => setIsMobileMenuOpen(true)}
+                        className="p-2 rounded-lg bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/20"
+                    >
+                        <Menu size={20} />
                     </button>
                 </div>
+            </div>
 
-                <hr className="nav-divider" />
+            {/* --- SIDEBAR (Desktop & Mobile Drawer) --- */}
+            <AnimatePresence>
+                {(isMobileMenuOpen || window.innerWidth >= 768) && (
+                    <>
+                        {/* Mobile Overlay */}
+                        {isMobileMenuOpen && (
+                            <motion.div
+                                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                onClick={() => setIsMobileMenuOpen(false)}
+                                className="md:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
+                            />
+                        )}
 
-                {activeTab === 'jobs' && (
-                    <Filters filters={filters} setFilters={setFilters} stats={stats} onScrape={handleScrape} scraping={scraping} />
+                        <motion.aside
+                            initial={window.innerWidth < 768 ? { x: '-100%' } : false}
+                            animate={{ x: 0 }}
+                            exit={window.innerWidth < 768 ? { x: '-100%' } : {}}
+                            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                            className={`fixed md:sticky top-0 left-0 h-[100dvh] w-[300px] min-w-[300px] bg-[var(--bg-secondary)] border-r border-[var(--border-glass)] p-6 flex flex-col gap-6 overflow-y-auto z-50 shadow-2xl md:shadow-none`}
+                        >
+                            <div className="flex items-center justify-between md:mb-2">
+                                {/* Branding Logo Area */}
+                                <div className="brand px-2 flex items-center gap-3 border-none pb-0">
+                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+                                        <Zap size={20} className="fill-white" />
+                                    </div>
+                                    <div>
+                                        <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">ScrapeMind</h1>
+                                        <p className="text-[10px] uppercase tracking-widest font-bold text-blue-600 dark:text-blue-400">AI Agent</p>
+                                    </div>
+                                </div>
+
+                                {/* Mobile Close Button */}
+                                <button
+                                    className="md:hidden p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white bg-gray-100 dark:bg-white/5 rounded-full"
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+
+                            <div className="sidebar-nav pt-2">
+                                <button className={`nav-btn ${activeTab === 'jobs' ? 'active' : ''}`} onClick={() => { setActiveTab('jobs'); setIsMobileMenuOpen(false); }}>
+                                    💼 Job Listings
+                                </button>
+                                <button className={`nav-btn ${activeTab === 'resume' ? 'active' : ''}`} onClick={() => { setActiveTab('resume'); setIsMobileMenuOpen(false); }}>
+                                    📝 AI Resume Profile
+                                </button>
+                                <button className={`nav-btn ${activeTab === 'builder' ? 'active' : ''}`} onClick={() => { setActiveTab('builder'); setIsMobileMenuOpen(false); }}>
+                                    🎨 AI Resume Builder
+                                </button>
+                                <button className={`nav-btn ${activeTab === 'static' ? 'active' : ''}`} onClick={() => { setActiveTab('static'); setIsMobileMenuOpen(false); }}>
+                                    📑 Static PDFs
+                                </button>
+                                <button className={`nav-btn ${activeTab === 'schedules' ? 'active' : ''}`} onClick={() => { setActiveTab('schedules'); setIsMobileMenuOpen(false); }}>
+                                    ⏰ Schedules
+                                </button>
+                                <button className={`nav-btn ${activeTab === 'interview' ? 'active' : ''}`} onClick={() => { setActiveTab('interview'); setIsMobileMenuOpen(false); }}>
+                                    🎙️ Mock Interview
+                                </button>
+                            </div>
+
+                            <hr className="nav-divider my-2" />
+
+                            {activeTab === 'jobs' && (
+                                <AdvancedFilters filters={filters} setFilters={setFilters} stats={stats} onScrape={(opts) => { handleScrape(opts); setIsMobileMenuOpen(false); }} scraping={scraping} />
+                            )}
+                        </motion.aside>
+                    </>
                 )}
-            </aside>
+            </AnimatePresence>
 
-            <main style={{ marginLeft: '300px', padding: '24px 28px', minHeight: '100vh', position: 'relative', flex: 1 }}>
-                {/* Top-right user info bar */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
-                    <div className="hidden md:flex flex-col items-end mr-2">
+            {/* --- MAIN CONTENT --- */}
+            <main className="flex-1 w-full min-w-0 p-4 md:p-6 lg:p-8 relative min-h-[100dvh]">
+                {/* Top-right user info bar (Desktop only, mobile moved to header) */}
+                <div className="hidden md:flex justify-end items-center gap-4 mb-6">
+                    <div className="flex flex-col items-end mr-2">
                         <span className="text-sm font-bold text-slate-900 dark:text-white">{user?.fullName || 'User'}</span>
                         <span className="text-xs text-slate-500 dark:text-gray-400">{user?.primaryEmailAddress?.emailAddress}</span>
                     </div>
@@ -171,13 +245,13 @@ export default function Dashboard() {
 
                 {/* Dashboard Content */}
                 {activeTab === 'jobs' && (
-                    <>
-                        <div className="page-header">
+                    <div className="w-full max-w-full overflow-x-hidden">
+                        <div className="page-header flex-col md:flex-row items-start md:items-center gap-4 mb-6">
                             <div>
-                                <h2 className="text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                                <h2 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                                     {getGreeting()}, {user?.firstName || 'User'} 👋
                                 </h2>
-                                <p className="subtitle text-sm text-slate-500 dark:text-gray-400 mt-2 flex items-center gap-2">
+                                <p className="subtitle text-sm text-slate-500 dark:text-gray-400 mt-2 flex flex-wrap items-center gap-2">
                                     Welcome to your Job Dashboard!
                                     {user?.primaryEmailAddress?.emailAddress && (
                                         <span className="inline-block px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold font-mono">
@@ -186,21 +260,37 @@ export default function Dashboard() {
                                     )}
                                 </p>
                             </div>
-                            <div className="header-actions">
-                                <button className="btn btn-ghost" onClick={() => { loadJobs(); loadStats(); }}>🔄 Refresh</button>
+                            <div className="header-actions w-full md:w-auto mt-2 md:mt-0">
+                                <button className="btn btn-ghost w-full md:w-auto justify-center" onClick={() => { loadJobs(); loadStats(); }}>🔄 Refresh</button>
                             </div>
                         </div>
                         <StatsBar stats={stats} loading={statsLoading} />
-                        <JobTable jobs={jobs} loading={loading} pagination={pagination} onPageChange={handlePageChange} onLimitChange={handleLimitChange} currentLimit={filters.limit} />
-                    </>
+                        <div className="w-full overflow-x-auto pb-4 custom-scrollbar">
+                            <JobTable jobs={jobs} loading={loading} pagination={pagination} onPageChange={handlePageChange} onLimitChange={handleLimitChange} currentLimit={filters.limit} />
+                        </div>
+                    </div>
                 )}
 
                 {activeTab === 'resume' && <ResumeProfile showToast={showToast} />}
+                {activeTab === 'builder' && <ResumeBuilder showToast={showToast} />}
                 {activeTab === 'static' && <ResumeManager showToast={showToast} />}
                 {activeTab === 'schedules' && <ScheduleManager showToast={showToast} />}
+                {activeTab === 'interview' && <MockInterview showToast={showToast} />}
             </main>
 
-            {toast && <div className="toast">{toast}</div>}
+            {/* --- GLOBAL TOAST --- */}
+            <AnimatePresence>
+                {toast && (
+                    <motion.div
+                        initial={{ opacity: 0, y: 50, x: '-50%' }}
+                        animate={{ opacity: 1, y: 0, x: '-50%' }}
+                        exit={{ opacity: 0, y: 20, x: '-50%' }}
+                        className="fixed bottom-6 left-1/2 z-[100] bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-6 py-3 rounded-full shadow-2xl font-medium text-sm border border-gray-700 dark:border-gray-200 flex items-center gap-3"
+                    >
+                        {toast}
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

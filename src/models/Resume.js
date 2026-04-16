@@ -7,6 +7,11 @@ const Resume = sequelize.define('Resume', {
         primaryKey: true,
         autoIncrement: true,
     },
+    userId: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+        field: 'user_id',
+    },
     filename: {
         type: DataTypes.STRING,
         allowNull: false,

@@ -7,6 +7,11 @@ const Job = sequelize.define('Job', {
         autoIncrement: true,
         primaryKey: true,
     },
+    userId: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+        field: 'user_id',
+    },
     title: {
         type: DataTypes.STRING(255),
         allowNull: false,

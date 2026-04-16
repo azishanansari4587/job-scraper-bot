@@ -7,6 +7,11 @@ const Schedule = sequelize.define('Schedule', {
         autoIncrement: true,
         primaryKey: true,
     },
+    userId: {
+        type: DataTypes.STRING(255),
+        allowNull: false,
+        field: 'user_id',
+    },
     keyword: {
         type: DataTypes.STRING(255),
         allowNull: false,

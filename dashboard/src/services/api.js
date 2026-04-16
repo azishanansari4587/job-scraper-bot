@@ -4,17 +4,37 @@ const API_BASE = '/api';
 
 const api = axios.create({
     baseURL: API_BASE,
-    timeout: 30000,
+    timeout: 120000,
 });
+
+/**
+ * Configure Axios to attach the Clerk JWT token automatically.
+ * Call this from the main App component once Clerk is loaded.
+ */
+export const setupAxiosInterceptors = (getToken) => {
+    api.interceptors.request.use(async (config) => {
+        try {
+            const token = await getToken();
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
+            }
+        } catch (error) {
+            console.error("Failed to fetch Clerk token for API request", error);
+        }
+        return config;
+    });
+};
 
 /**
  * Fetch paginated jobs with filters.
  */
-export async function fetchJobs({ page = 1, limit = 20, platform, keyword, location, sort, dateRange } = {}) {
+export async function fetchJobs({ page = 1, limit = 20, platform, keyword, location, country, city, sort, dateRange } = {}) {
     const params = { page, limit };
     if (platform) params.platform = platform;
     if (keyword) params.keyword = keyword;
     if (location) params.location = location;
+    if (country) params.country = country;
+    if (city) params.city = city;
     if (sort) params.sort = sort;
     if (dateRange) params.dateRange = dateRange;
 
@@ -27,6 +47,14 @@ export async function fetchJobs({ page = 1, limit = 20, platform, keyword, locat
  */
 export async function fetchStats() {
     const { data } = await api.get('/jobs/stats');
+    return data;
+}
+
+/**
+ * Fetch autocomplete suggestions for roles/companies.
+ */
+export async function fetchSuggestions(q) {
+    const { data } = await api.get('/jobs/suggestions', { params: { q } });
     return data;
 }
 
@@ -148,5 +176,39 @@ export async function updateSchedule(id, scheduleData) {
 
 export async function deleteSchedule(id) {
     const { data } = await api.delete(`/schedules/${id}`);
+    return data;
+}
+
+// ─── AI MOCK INTERVIEW ───
+
+/**
+ * Start a new interview session.
+ */
+export async function startInterviewSession(config, scrapedJob = null, userResume = null) {
+    const { data } = await api.post('/interview/start', { config, scrapedJob, userResume });
+    return data;
+}
+
+/**
+ * Send the user's answer and get the next question.
+ */
+export async function sendInterviewChat(sessionId, answer) {
+    const { data } = await api.post('/interview/chat', { sessionId, answer });
+    return data;
+}
+
+/**
+ * End the interview session and trigger the final evaluation.
+ */
+export async function endInterviewSession(sessionId) {
+    const { data } = await api.post('/interview/end', { sessionId });
+    return data;
+}
+
+/**
+ * Execute local code in temporary backend sandbox
+ */
+export async function runCode(language, code) {
+    const { data } = await api.post('/code/run', { language, code });
     return data;
 }

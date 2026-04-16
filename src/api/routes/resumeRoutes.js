@@ -4,8 +4,11 @@ const pdfParse = require('pdf-parse');
 const fs = require('fs');
 const path = require('path');
 const { Resume } = require('../../models');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+router.use(requireAuth);
 
 // Ensure upload directory exists
 const uploadDir = path.join(__dirname, '../../../data/uploads');
@@ -41,6 +44,7 @@ router.use('/view', express.static(uploadDir));
 router.get('/', async (req, res) => {
     try {
         const resumes = await Resume.findAll({
+            where: { userId: req.user.id },
             order: [['createdAt', 'DESC']],
             attributes: ['id', 'filename', 'originalName', 'createdAt'] // Exclude large parsedText
         });
@@ -70,6 +74,7 @@ router.post('/upload', upload.single('resume'), async (req, res) => {
         }
 
         const newResume = await Resume.create({
+            userId: req.user.id,
             filename: req.file.filename,
             originalName: req.file.originalname,
             parsedText: extractedText
@@ -94,7 +99,7 @@ router.post('/upload', upload.single('resume'), async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         const resumeId = req.params.id;
-        const resume = await Resume.findByPk(resumeId);
+        const resume = await Resume.findOne({ where: { id: resumeId, userId: req.user.id } });
 
         if (!resume) {
             return res.status(404).json({ success: false, message: 'Resume not found.' });
@@ -118,7 +123,7 @@ router.delete('/:id', async (req, res) => {
 router.get('/:id', async (req, res) => {
     try {
         const resumeId = req.params.id;
-        const resume = await Resume.findByPk(resumeId);
+        const resume = await Resume.findOne({ where: { id: resumeId, userId: req.user.id } });
 
         if (!resume) {
             return res.status(404).json({ success: false, message: 'Resume not found.' });
@@ -137,7 +142,7 @@ router.put('/:id', async (req, res) => {
         const resumeId = req.params.id;
         const { parsedText } = req.body;
 
-        const resume = await Resume.findByPk(resumeId);
+        const resume = await Resume.findOne({ where: { id: resumeId, userId: req.user.id } });
 
         if (!resume) {
             return res.status(404).json({ success: false, message: 'Resume not found.' });
@@ -157,7 +162,7 @@ router.put('/:id', async (req, res) => {
 router.post('/:id/analyze', async (req, res) => {
     try {
         const resumeId = req.params.id;
-        const resume = await Resume.findByPk(resumeId);
+        const resume = await Resume.findOne({ where: { id: resumeId, userId: req.user.id } });
 
         if (!resume) {
             return res.status(404).json({ success: false, message: 'Resume not found.' });

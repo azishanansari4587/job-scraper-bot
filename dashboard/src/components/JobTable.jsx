@@ -29,68 +29,70 @@ export default function JobTable({ jobs, loading, pagination, onPageChange, onLi
 
     return (
         <div className="job-table-wrapper">
-            <table className="job-table">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Job Title</th>
-                        <th>Email</th>
-                        <th>Location</th>
-                        <th>Salary</th>
-                        <th>Platform</th>
-                        <th>Posted</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {jobs.map((job, index) => (
-                        <tr key={job.id}>
-                            <td style={{ color: 'var(--text-muted)' }}>
-                                {(page - 1) * limit + index + 1}
-                            </td>
-                            <td>
-                                <div className="job-title">{job.title}</div>
-                                <div className="job-company">🏢 {job.company || 'Unknown'}</div>
-                            </td>
-                            <td>
-                                {job.email
-                                    ? <a href={`mailto:${job.email}`} style={{ color: 'var(--accent)', textDecoration: 'none', fontSize: '12px', fontWeight: 500 }} title={job.email}>📧 {job.email.length > 22 ? job.email.slice(0, 22) + '…' : job.email}</a>
-                                    : <span style={{ color: 'var(--text-muted)' }}>—</span>
-                                }
-                            </td>
-                            <td>
-                                <div className="job-location">📍 {job.location || 'Remote'}</div>
-                            </td>
-                            <td>
-                                {job.salaryRange
-                                    ? <span className="job-salary">💰 {job.salaryRange}</span>
-                                    : <span style={{ color: 'var(--text-muted)' }}>—</span>
-                                }
-                            </td>
-                            <td>
-                                <span className={`platform-badge ${job.platform?.toLowerCase()}`}>
-                                    {job.platform}
-                                </span>
-                            </td>
-                            <td>
-                                <span className="job-posted">
-                                    {formatTimeAgo(job.createdAt || job.created_at)}
-                                </span>
-                            </td>
-                            <td>
-                                <a
-                                    href={job.jobLink || job.job_link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="job-link"
-                                >
-                                    Apply →
-                                </a>
-                            </td>
+            <div className="overflow-x-auto custom-scrollbar">
+                <table className="job-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Job Title</th>
+                            <th>Email</th>
+                            <th>Location</th>
+                            <th>Salary</th>
+                            <th>Platform</th>
+                            <th>Posted</th>
+                            <th>Action</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {jobs.map((job, index) => (
+                            <tr key={job.id}>
+                                <td style={{ color: 'var(--text-muted)' }}>
+                                    {(page - 1) * limit + index + 1}
+                                </td>
+                                <td>
+                                    <div className="job-title">{job.title}</div>
+                                    <div className="job-company">🏢 {job.company || 'Unknown'}</div>
+                                </td>
+                                <td>
+                                    {job.email
+                                        ? <a href={`mailto:${job.email}`} style={{ color: 'var(--accent)', textDecoration: 'none', fontSize: '12px', fontWeight: 500 }} title={job.email}>📧 {job.email.length > 22 ? job.email.slice(0, 22) + '…' : job.email}</a>
+                                        : <span style={{ color: 'var(--text-muted)' }}>—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div className="job-location">📍 {job.location || 'Remote'}</div>
+                                </td>
+                                <td>
+                                    {job.salaryRange
+                                        ? <span className="job-salary">💰 {job.salaryRange}</span>
+                                        : <span style={{ color: 'var(--text-muted)' }}>—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span className={`platform-badge ${job.platform?.toLowerCase()}`}>
+                                        {job.platform}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span className="job-posted">
+                                        {formatTimeAgo(job.createdAt || job.created_at)}
+                                    </span>
+                                </td>
+                                <td>
+                                    <a
+                                        href={job.jobLink || job.job_link}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="job-link"
+                                    >
+                                        Apply →
+                                    </a>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
             {/* Pagination Bar */}
             <div className="pagination">

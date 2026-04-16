@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { SignedIn, SignedOut, ClerkLoading } from '@clerk/clerk-react';
+import { SignedIn, SignedOut, ClerkLoading, useAuth } from '@clerk/clerk-react';
+import { setupAxiosInterceptors } from './services/api';
 import LandingPage from './components/landing/LandingPage';
 import DocsPage from './components/landing/DocsPage';
 import Dashboard from './Dashboard';
@@ -26,6 +27,12 @@ const PageLoader = () => (
 );
 
 export default function App() {
+    const { getToken } = useAuth();
+
+    useEffect(() => {
+        setupAxiosInterceptors(getToken);
+    }, [getToken]);
+
     return (
         <>
             {/* Jab tak Clerk check kar raha hai, tab tak loader dikhao */}

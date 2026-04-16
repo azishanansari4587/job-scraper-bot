@@ -1,13 +1,16 @@
 const express = require('express');
 const { UserProfile } = require('../../models');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+router.use(requireAuth);
 
 // GET /api/profile
 // Fetch the single user profile (assumes single-user system for now)
 router.get('/', async (req, res) => {
     try {
-        let profile = await UserProfile.findOne();
+        let profile = await UserProfile.findOne({ where: { userId: req.user.id } });
         if (!profile) {
             // Return empty skeleton
             return res.json({});
@@ -24,11 +27,12 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
     try {
         const profileData = req.body;
-        let profile = await UserProfile.findOne();
+        let profile = await UserProfile.findOne({ where: { userId: req.user.id } });
 
         if (profile) {
             await profile.update(profileData);
         } else {
+            profileData.userId = req.user.id;
             profile = await UserProfile.create(profileData);
         }
 

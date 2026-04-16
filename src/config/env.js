@@ -36,4 +36,7 @@ module.exports = {
     baseUrl: process.env.OLLAMA_BASE_URL || 'https://api.ollama.ai/v1',
     model: process.env.OLLAMA_MODEL || 'llama2',
   },
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY || '',
+  }
 };

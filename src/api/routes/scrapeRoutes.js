@@ -2,8 +2,11 @@ const express = require('express');
 const router = express.Router();
 const ScraperManager = require('../../scrapers/ScraperManager');
 const config = require('../../config/env');
+const { requireAuth } = require('../middleware/auth');
 
 const scraperManager = new ScraperManager();
+
+router.use(requireAuth);
 
 /**
  * POST /api/scrape
@@ -20,9 +23,9 @@ router.post('/', async (req, res) => {
 
         let jobs;
         if (platform) {
-            jobs = await scraperManager.runSingle(platform, keyword, location);
+            jobs = await scraperManager.runSingle(platform, keyword, location, req.user.id);
         } else {
-            jobs = await scraperManager.runAll(keyword, location);
+            jobs = await scraperManager.runAll(keyword, location, req.user.id);
         }
 
         res.json({
@@ -54,7 +57,7 @@ router.post('/custom', async (req, res) => {
             targetUrl = 'https://' + targetUrl;
         }
 
-        const jobs = await scraperManager.runCustom(targetUrl);
+        const jobs = await scraperManager.runCustom(targetUrl, req.user.id);
 
         res.json({
             success: true,

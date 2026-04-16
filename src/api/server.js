@@ -3,6 +3,7 @@ const cors = require('cors');
 const config = require('../config/env');
 const jobRoutes = require('./routes/jobRoutes');
 const scrapeRoutes = require('./routes/scrapeRoutes');
+const codeRoutes = require('./routes/codeRoutes');
 
 function createServer() {
     const app = express();
@@ -23,6 +24,8 @@ function createServer() {
     app.use('/api/resumes', require('./routes/resumeRoutes'));
     app.use('/api/newsletter', require('./routes/newsletterRoutes'));
     app.use('/api/schedules', require('./routes/scheduleRoutes'));
+    app.use('/api/interview', require('./routes/interviewRoutes'));
+    app.use('/api/code', codeRoutes);
 
     // 404 handler
     app.use((req, res) => {
