@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, ChevronDown, Check, X, Filter } from 'lucide-react';
-import { fetchSuggestions } from '../services/api';
+import { fetchSuggestions, triggerCustomScrape } from '../services/api';
 
 const DATE_RANGES = [
     { value: '', label: 'Any Time' },
@@ -272,7 +272,6 @@ export default function AdvancedFilters({ filters, setFilters, stats, onScrape, 
                                                 if (!customUrl) return;
                                                 setCustomScraping(true);
                                                 try {
-                                                    const { triggerCustomScrape } = await import('../services/api');
                                                     const result = await triggerCustomScrape(customUrl);
                                                     if (result.success) {
                                                         onScrape({ isCustom: true, message: result.message });

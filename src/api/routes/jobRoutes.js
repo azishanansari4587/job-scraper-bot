@@ -173,6 +173,44 @@ router.get('/stats', async (req, res) => {
 });
 
 /**
+ * GET /api/jobs/suggestions
+ * Fetch autocomplete suggestions based on keyword (roles, companies)
+ */
+router.get('/suggestions', async (req, res) => {
+    try {
+        const { q } = req.query;
+        if (!q || q.length < 2) return res.json({ success: true, suggestions: [] });
+
+        const userId = req.user.id;
+
+        // Find distinct matching job titles
+        const titles = await Job.findAll({
+            where: { userId, title: { [Op.like]: `%${q}%` } },
+            attributes: ['title'],
+            group: ['title'],
+            limit: 5
+        });
+
+        // Find distinct matching companies
+        const companies = await Job.findAll({
+            where: { userId, company: { [Op.like]: `%${q}%` } },
+            attributes: ['company'],
+            group: ['company'],
+            limit: 5
+        });
+
+        const suggestions = [
+            ...titles.map(t => ({ type: 'Role', value: t.title })),
+            ...companies.map(c => ({ type: 'Company', value: c.company }))
+        ];
+
+        res.json({ success: true, suggestions });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
  * GET /api/jobs/:id
  * Single job detail.
  */
@@ -237,44 +275,6 @@ router.post('/:id/apply', async (req, res) => {
         }
 
         res.json({ success: result.success, message: result.message || 'Auto-apply attempted', data: result, job });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-/**
- * GET /api/jobs/suggestions
- * Fetch autocomplete suggestions based on keyword (roles, companies)
- */
-router.get('/suggestions', async (req, res) => {
-    try {
-        const { q } = req.query;
-        if (!q || q.length < 2) return res.json({ success: true, suggestions: [] });
-
-        const userId = req.user.id;
-
-        // Find distinct matching job titles
-        const titles = await Job.findAll({
-            where: { userId, title: { [Op.like]: `%${q}%` } },
-            attributes: ['title'],
-            group: ['title'],
-            limit: 5
-        });
-
-        // Find distinct matching companies
-        const companies = await Job.findAll({
-            where: { userId, company: { [Op.like]: `%${q}%` } },
-            attributes: ['company'],
-            group: ['company'],
-            limit: 5
-        });
-
-        const suggestions = [
-            ...titles.map(t => ({ type: 'Role', value: t.title })),
-            ...companies.map(c => ({ type: 'Company', value: c.company }))
-        ];
-
-        res.json({ success: true, suggestions });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }

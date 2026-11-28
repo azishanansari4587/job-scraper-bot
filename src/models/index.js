@@ -19,7 +19,8 @@ async function syncDatabase() {
         await sequelize.sync({ alter: true });
         console.log('✅ All models synced.');
     } catch (error) {
-        console.error('❌ Database sync failed:', error.message);
+        const detail = error.message || error.original?.code || error.parent?.code || error.name || String(error);
+        console.error('❌ Database sync failed:', detail);
         throw error;
     }
 }

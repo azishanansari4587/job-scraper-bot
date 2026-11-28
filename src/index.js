@@ -41,7 +41,8 @@ async function main() {
             process.exit(0);
         });
     } catch (error) {
-        console.error('❌ Failed to start:', error.message);
+        const detail = error.message || error.original?.code || error.parent?.code || error.name || String(error);
+        console.error('❌ Failed to start:', detail);
         process.exit(1);
     }
 }
