@@ -12,11 +12,13 @@ const ScraperManager = require('../scrapers/ScraperManager');
 const config = require('../config/env');
 
 async function run() {
+    config.assertRequiredEnv({ requireClerk: false, requireLlm: false });
     const keyword = process.argv[2] || config.scraper.defaultKeyword;
     const location = process.argv[3] || config.scraper.defaultLocation;
     const platform = process.argv[4] || null;
+    const userId = process.argv[5] || config.scheduler.ownerUserId;
 
-    console.log(`\n🔧 Manual scrape: keyword="${keyword}", location="${location}", platform="${platform || 'all'}"\n`);
+    console.log(`\n🔧 Manual scrape: keyword="${keyword}", location="${location}", platform="${platform || 'all'}", userId="${userId}"\n`);
 
     await syncDatabase();
 
@@ -24,9 +26,9 @@ async function run() {
     let jobs;
 
     if (platform) {
-        jobs = await manager.runSingle(platform, keyword, location);
+        jobs = await manager.runSingle(platform, keyword, location, userId);
     } else {
-        jobs = await manager.runAll(keyword, location);
+        jobs = await manager.runAll(keyword, location, userId);
     }
 
     console.log(`\n✅ Done! ${jobs.length} new jobs saved to database.\n`);

@@ -12,7 +12,7 @@ const DAYS = [
     { key: 'sun', label: 'Sun' },
 ];
 
-const PLATFORMS = ['all', 'LinkedIn', 'Indeed', 'Internshala', 'Wellfound', 'Glassdoor', 'Dice', 'Bayt', 'GulfTalent', 'NaukriGulf', 'Otta'];
+const PLATFORMS = ['all', 'Bayt', 'GulfTalent', 'NaukriGulf', 'GulfJobFair', 'Indeed', 'Dubizzle', 'MonsterGulf', 'Laimoon', 'Akhtaboot', 'LinkedIn', 'Glassdoor'];
 
 export default function ScheduleManager({ showToast }) {
     const [schedules, setSchedules] = useState([]);
@@ -139,7 +139,7 @@ export default function ScheduleManager({ showToast }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
                 <div>
                     <h2 style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-0.5px', color: 'var(--text-primary)' }}>⏰ Scheduled Scrapes</h2>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>Set up automatic job scraping with email notifications</p>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>Set up automatic Gulf job scraping & digest emails (Asia/Dubai time)</p>
                 </div>
                 <button
                     onClick={() => { resetForm(); setShowForm(true); }}

@@ -1,8 +1,27 @@
 const nodemailer = require('nodemailer');
 const config = require('../config/env');
 
+function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatAedSalary(job) {
+  if (job?.salaryMin || job?.salaryMax) {
+    const min = job.salaryMin ? Number(job.salaryMin).toLocaleString() : '?';
+    const max = job.salaryMax ? Number(job.salaryMax).toLocaleString() : '?';
+    return `${min}–${max} AED/mo`;
+  }
+  return job?.salaryRange || job?.salary || '—';
+}
+
 /**
- * Email Notifier — Sends daily digest of new jobs via Nodemailer.
+ * Email Notifier — Sends daily UAE/Gulf digest of new IT & Non-IT jobs via Nodemailer.
  */
 class EmailNotifier {
   constructor() {
@@ -29,146 +48,121 @@ class EmailNotifier {
     console.log('📧 Email notifier initialized');
   }
 
-  /**
-   * Send daily digest email with new jobs.
-   * @param {Array} jobs - Array of Job model instances
-   */
+  ensureTransporter() {
+    if (this.transporter) return this.transporter;
+    if (config.email.user && config.email.pass) {
+      this.transporter = nodemailer.createTransport({
+        host: config.email.host,
+        port: config.email.port,
+        secure: config.email.port === 465,
+        auth: { user: config.email.user, pass: config.email.pass },
+      });
+      return this.transporter;
+    }
+    return null;
+  }
+
   async sendDailyDigest(jobs) {
-    if (!this.enabled || !this.transporter) {
-      console.log('📧 Email skipped (not configured)');
-      return;
-    }
-
-    if (!jobs || jobs.length === 0) {
-      console.log('📧 No new jobs to email');
-      return;
-    }
-
-    const html = this.buildEmailHTML(jobs);
-
-    try {
-      await this.transporter.sendMail({
-        from: `"Job Scraper Bot 🤖" <${config.email.user}>`,
-        to: config.email.to,
-        subject: `🔔 ${jobs.length} New Jobs Found — ${new Date().toLocaleDateString('en-IN')}`,
-        html,
-      });
-      console.log(`📧 Daily digest sent to ${config.email.to} (${jobs.length} jobs)`);
-    } catch (error) {
-      console.error('📧 Email send error:', error.message);
-    }
+    return await this.sendGulfDigest(config.email.to, jobs, 'Daily UAE / Gulf Digest');
   }
 
-  /**
-   * Send a scheduled scrape digest to a specific user email.
-   * @param {string} toEmail - The recipient email
-   * @param {Array} jobs - Array of Job model instances
-   * @param {string} keyword - The keyword that was scraped
-   */
   async sendToUser(toEmail, jobs, keyword) {
-    if (!this.transporter) {
-      // Initialize on-the-fly if not already done
-      if (config.email.user && config.email.pass) {
-        this.transporter = nodemailer.createTransport({
-          host: config.email.host,
-          port: config.email.port,
-          secure: config.email.port === 465,
-          auth: { user: config.email.user, pass: config.email.pass },
-        });
-      } else {
-        console.log('📧 Cannot send to user — no SMTP credentials');
-        return;
-      }
+    return await this.sendGulfDigest(toEmail, jobs, keyword);
+  }
+
+  async sendGulfDigest(toEmail, jobs, keyword = 'UAE / Gulf Jobs') {
+    const safeJobs = (jobs || []).filter((j) => j.scamRisk !== 'high');
+    if (safeJobs.length === 0) {
+      console.log('📧 Digest skipped (no non-scam jobs to email)');
+      return { sent: false, reason: 'no_safe_jobs' };
     }
 
-    if (!jobs || jobs.length === 0) {
-      console.log(`📧 No new jobs for "${keyword}" to email to ${toEmail}`);
-      return;
+    if (config.mailer.dryRun) {
+      console.log(`🧪 [DRY_RUN] Would send Gulf digest to ${toEmail || config.email.to} (${safeJobs.length} jobs)`);
+      return { sent: false, dryRun: true, count: safeJobs.length };
     }
 
-    const html = this.buildEmailHTML(jobs);
+    const transporter = this.ensureTransporter();
+    if (!transporter || !toEmail) {
+      console.log('📧 Digest skipped (SMTP credentials or recipient missing)');
+      return { sent: false, reason: 'smtp_not_configured' };
+    }
 
+    const html = this.buildGulfDigestHTML(safeJobs, keyword);
     try {
-      await this.transporter.sendMail({
-        from: `"ScrapeMind AI ⚡" <${config.email.user}>`,
+      const info = await transporter.sendMail({
+        from: `"UAE/Gulf Job Hunter" <${config.email.user}>`,
         to: toEmail,
-        subject: `⚡ ${jobs.length} New "${keyword}" Jobs — ${new Date().toLocaleDateString('en-IN')}`,
+        subject: `🇦🇪 ${safeJobs.length} Gulf Matches (${keyword}) — ${new Date().toLocaleDateString('en-AE', { timeZone: config.scheduler.tzName })}`,
         html,
       });
-      console.log(`📧 Scheduled digest sent to ${toEmail} (${jobs.length} "${keyword}" jobs)`);
+      console.log(`📧 Gulf digest sent to ${toEmail} (${safeJobs.length} jobs)`);
+      return { sent: true, messageId: info.messageId };
     } catch (error) {
-      console.error(`📧 Email to ${toEmail} failed:`, error.message);
+      console.error(`📧 Digest email to ${toEmail} failed:`, error.message);
+      return { sent: false, error: error.message };
     }
   }
 
-  buildEmailHTML(jobs) {
-    const platformGroups = {};
-    jobs.forEach((job) => {
-      const p = job.platform || 'Other';
-      if (!platformGroups[p]) platformGroups[p] = [];
-      platformGroups[p].push(job);
-    });
+  buildSectionRows(jobs) {
+    return jobs.slice(0, 20).map((job, i) => `
+      <tr style="border-bottom: 1px solid #2d2d2d;">
+        <td style="padding: 10px; color: #e0e0e0;">${i + 1}</td>
+        <td style="padding: 10px;">
+          <a href="${escapeHtml(job.jobLink)}" style="color: #60a5fa; text-decoration: none; font-weight: 600;">${escapeHtml(job.title)}</a>
+          <div style="font-size: 12px; color: #9ca3af;">${escapeHtml(job.company || 'Unknown')}</div>
+        </td>
+        <td style="padding: 10px; color: #d1d5db;">${escapeHtml(job.emirate || job.city || job.location || 'UAE')}</td>
+        <td style="padding: 10px; color: #4ade80;">${escapeHtml(formatAedSalary(job))}</td>
+        <td style="padding: 10px; color: #c084fc; font-weight: 700;">${typeof job.matchScore === 'number' ? `${job.matchScore}%` : '—'}</td>
+      </tr>`).join('');
+  }
 
-    let rows = '';
-    jobs.slice(0, 50).forEach((job, i) => {
-      rows += `
-        <tr style="border-bottom: 1px solid #2d2d2d;">
-          <td style="padding: 12px; color: #e0e0e0;">${i + 1}</td>
-          <td style="padding: 12px;">
-            <a href="${job.jobLink}" style="color: #6c63ff; text-decoration: none; font-weight: 600;">${job.title}</a>
-          </td>
-          <td style="padding: 12px; color: #b0b0b0;">${job.company || '—'}</td>
-          <td style="padding: 12px; color: #b0b0b0;">${job.location || '—'}</td>
-          <td style="padding: 12px; color: #4ade80;">${job.salary || '—'}</td>
-          <td style="padding: 12px;">
-            <span style="background: #1e1e2e; color: #6c63ff; padding: 4px 8px; border-radius: 12px; font-size: 12px;">
-              ${job.platform}
-            </span>
-          </td>
-        </tr>`;
-    });
+  buildGulfDigestHTML(jobs, keyword = 'UAE / Gulf Jobs') {
+    const safeJobs = (jobs || []).filter((j) => j.scamRisk !== 'high');
+    const byScore = (a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1);
+    const itJobs = safeJobs.filter((j) => j.category === 'IT').sort(byScore);
+    const nonItJobs = safeJobs.filter((j) => j.category === 'NON_IT').sort(byScore);
+    const otherJobs = safeJobs.filter((j) => j.category !== 'IT' && j.category !== 'NON_IT').sort(byScore);
 
-    const platformSummary = Object.entries(platformGroups)
-      .map(([p, list]) => `<span style="margin-right:16px;"><strong>${p}</strong>: ${list.length}</span>`)
-      .join(' ');
-
-    return `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 900px; margin: 0 auto; background: #0f0f1a; color: #ffffff; border-radius: 12px; overflow: hidden;">
-      <div style="background: linear-gradient(135deg, #6c63ff, #3b82f6); padding: 30px; text-align: center;">
-        <h1 style="margin: 0; font-size: 24px;">🤖 Job Scraper Bot — Daily Digest</h1>
-        <p style="margin: 8px 0 0; opacity: 0.9;">${new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-      </div>
-
-      <div style="padding: 24px;">
-        <div style="background: #1a1a2e; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
-          <h3 style="margin: 0 0 8px; color: #6c63ff;">📊 Summary</h3>
-          <p style="margin: 0; font-size: 18px;"><strong>${jobs.length}</strong> new jobs found</p>
-          <p style="margin: 8px 0 0; font-size: 14px; color: #888;">${platformSummary}</p>
-        </div>
-
+    const renderTable = (title, list) => {
+      if (list.length === 0) return '';
+      return `
+        <h3 style="margin: 22px 0 10px; color: #93c5fd;">${escapeHtml(title)} (${list.length})</h3>
         <table style="width: 100%; border-collapse: collapse; background: #1a1a2e; border-radius: 8px; overflow: hidden;">
           <thead>
             <tr style="background: #252540;">
-              <th style="padding: 12px; text-align: left; color: #6c63ff;">#</th>
-              <th style="padding: 12px; text-align: left; color: #6c63ff;">Title</th>
-              <th style="padding: 12px; text-align: left; color: #6c63ff;">Company</th>
-              <th style="padding: 12px; text-align: left; color: #6c63ff;">Location</th>
-              <th style="padding: 12px; text-align: left; color: #6c63ff;">Salary</th>
-              <th style="padding: 12px; text-align: left; color: #6c63ff;">Platform</th>
+              <th style="padding: 10px; text-align: left; color: #93c5fd;">#</th>
+              <th style="padding: 10px; text-align: left; color: #93c5fd;">Role & Company</th>
+              <th style="padding: 10px; text-align: left; color: #93c5fd;">Emirate</th>
+              <th style="padding: 10px; text-align: left; color: #93c5fd;">Salary (AED)</th>
+              <th style="padding: 10px; text-align: left; color: #93c5fd;">Match</th>
             </tr>
           </thead>
-          <tbody>
-            ${rows}
-          </tbody>
-        </table>
+          <tbody>${this.buildSectionRows(list)}</tbody>
+        </table>`;
+    };
 
-        ${jobs.length > 50 ? `<p style="text-align:center; color:#888; margin-top:16px;">...and ${jobs.length - 50} more jobs</p>` : ''}
+    return `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 900px; margin: 0 auto; background: #0f0f1a; color: #ffffff; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #2563eb, #7c3aed); padding: 26px; text-align: center;">
+        <h1 style="margin: 0; font-size: 22px;">🇦🇪 UAE / Gulf Job Hunter Digest</h1>
+        <p style="margin: 6px 0 0; opacity: 0.9;">${escapeHtml(keyword)} • ${safeJobs.length} safe matches</p>
       </div>
-
-      <div style="background: #1a1a2e; padding: 16px; text-align: center; color: #555; font-size: 12px;">
-        Sent by Job Scraper Bot • ${new Date().toISOString()}
+      <div style="padding: 20px;">
+        ${renderTable('💻 Top IT Matches', itJobs)}
+        ${renderTable('📊 Top Non-IT Matches', nonItJobs)}
+        ${renderTable('🌐 Other Matches', otherJobs)}
+      </div>
+      <div style="background: #1a1a2e; padding: 14px; text-align: center; color: #6b7280; font-size: 12px;">
+        Generated by UAE / Gulf Job Hunter (${escapeHtml(config.scheduler.tzName)})
       </div>
     </div>`;
+  }
+
+  /** Kept for backwards compatibility */
+  buildEmailHTML(jobs) {
+    return this.buildGulfDigestHTML(jobs, 'Daily Digest');
   }
 }
 

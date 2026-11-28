@@ -17,9 +17,10 @@ class CustomScraper {
     /**
      * Run the scraper end-to-end on a custom URL.
      */
-    async scrapeUrl(customUrl) {
+    async scrapeUrl(customUrl, userId = null) {
         // Create a run log
         const run = await ScraperRun.create({
+            userId,
             platform: 'Custom',
             keyword: customUrl,
             location: 'Any',

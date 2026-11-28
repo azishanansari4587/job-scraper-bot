@@ -1,21 +1,24 @@
 const express = require('express');
-const { UserProfile } = require('../../models');
+const { UserProfile, Resume } = require('../../models');
 const { requireAuth } = require('../middleware/auth');
+const { evaluateProfileCompleteness } = require('../../services/profileCompleteness');
 
 const router = express.Router();
 
 router.use(requireAuth);
 
 // GET /api/profile
-// Fetch the single user profile (assumes single-user system for now)
 router.get('/', async (req, res) => {
     try {
-        let profile = await UserProfile.findOne({ where: { userId: req.user.id } });
+        const [profile, resumes] = await Promise.all([
+            UserProfile.findOne({ where: { userId: req.user.id } }),
+            Resume.findAll({ where: { userId: req.user.id }, attributes: ['id', 'parsedText'] }),
+        ]);
+        const completeness = evaluateProfileCompleteness(profile, resumes);
         if (!profile) {
-            // Return empty skeleton
-            return res.json({});
+            return res.json({ completeness });
         }
-        res.json(profile);
+        res.json({ ...profile.toJSON(), completeness });
     } catch (error) {
         console.error('Error fetching profile:', error);
         res.status(500).json({ error: 'Failed to fetch user profile' });
@@ -23,10 +26,13 @@ router.get('/', async (req, res) => {
 });
 
 // POST /api/profile
-// Create or update the user profile
 router.post('/', async (req, res) => {
     try {
-        const profileData = req.body;
+        const profileData = { ...req.body };
+        delete profileData.completeness;
+        if (profileData.expectedSalary === '' || profileData.expectedSalary === undefined) {
+            profileData.expectedSalary = null;
+        }
         let profile = await UserProfile.findOne({ where: { userId: req.user.id } });
 
         if (profile) {
@@ -36,7 +42,10 @@ router.post('/', async (req, res) => {
             profile = await UserProfile.create(profileData);
         }
 
-        res.json({ message: 'Profile updated successfully', profile });
+        const resumes = await Resume.findAll({ where: { userId: req.user.id }, attributes: ['id', 'parsedText'] });
+        const completeness = evaluateProfileCompleteness(profile, resumes);
+
+        res.json({ message: 'Profile updated successfully', profile: { ...profile.toJSON(), completeness }, completeness });
     } catch (error) {
         console.error('Error updating profile:', error);
         res.status(500).json({ error: 'Failed to update user profile' });

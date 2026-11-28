@@ -1,43 +1,39 @@
 const BaseScraper = require('./BaseScraper');
+const { parseIndeedListing, parseJobPostingJsonLd } = require('./parsers');
+
+const SELECTORS = {
+    card: '.job_seen_beacon',
+    title: 'h2.jobTitle span',
+    company: '[data-testid="company-name"]',
+    location: '[data-testid="text-location"]',
+    link: 'a.jcs-JobTitle',
+    description: '#jobDescriptionText',
+};
 
 class IndeedScraper extends BaseScraper {
     constructor() {
         super('Indeed');
+        this.selectors = SELECTORS;
     }
 
-    buildUrl(keyword, location) {
-        return `https://in.indeed.com/jobs?q=${encodeURIComponent(keyword)}&l=${encodeURIComponent(location)}`;
+    buildUrl(keyword, location = 'Dubai', pageNum = 1) {
+        const params = new URLSearchParams();
+        params.set('q', keyword || 'developer');
+        params.set('l', location || 'Dubai');
+        if (pageNum > 1) params.set('start', String((pageNum - 1) * 10));
+        return `https://ae.indeed.com/jobs?${params.toString()}`;
     }
 
     getWaitTime() {
-        return 5000; // Indeed needs more time
+        return 5000;
     }
 
-    async extractJobs(page) {
-        return await page.evaluate(() => {
-            const results = [];
-            const cards = document.querySelectorAll('.job_seen_beacon');
+    parseListingHtml(html) {
+        return parseIndeedListing(html);
+    }
 
-            cards.forEach((card) => {
-                const title = card.querySelector('h2.jobTitle span')?.innerText.trim();
-                const company = card.querySelector('[data-testid="company-name"]')?.innerText.trim();
-                const loc = card.querySelector('[data-testid="text-location"]')?.innerText.trim();
-                const linkElement = card.querySelector('a.jcs-JobTitle');
-                const relativeLink = linkElement?.getAttribute('href');
-                const salary = card.querySelector('.salary-snippet-container, .estimated-salary, .metadata.salary-snippet-container')?.innerText.trim() || null;
-
-                if (title && relativeLink) {
-                    results.push({
-                        title,
-                        company,
-                        location: loc || 'Remote',
-                        link: relativeLink.startsWith('http') ? relativeLink : 'https://in.indeed.com' + relativeLink,
-                        salary,
-                    });
-                }
-            });
-            return results;
-        });
+    parseDetailHtml(html, url) {
+        return parseJobPostingJsonLd(html, url) || {};
     }
 }
 

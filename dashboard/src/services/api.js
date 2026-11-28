@@ -28,13 +28,53 @@ export const setupAxiosInterceptors = (getToken) => {
 /**
  * Fetch paginated jobs with filters.
  */
-export async function fetchJobs({ page = 1, limit = 20, platform, keyword, location, country, city, sort, dateRange } = {}) {
+export async function fetchJobs({
+    page = 1,
+    limit = 20,
+    platform,
+    keyword,
+    location,
+    country,
+    emirate,
+    city,
+    category,
+    subCategory,
+    fitLevel,
+    hideExperienced,
+    walkIn,
+    applyToday,
+    hideAgency,
+    salaryMin,
+    salaryMax,
+    experience,
+    visaTag,
+    hasEmail,
+    hideHighScam,
+    minMatchScore,
+    sort,
+    dateRange,
+} = {}) {
     const params = { page, limit };
     if (platform) params.platform = platform;
     if (keyword) params.keyword = keyword;
     if (location) params.location = location;
     if (country) params.country = country;
+    if (emirate) params.emirate = emirate;
     if (city) params.city = city;
+    if (category) params.category = category;
+    if (subCategory) params.subCategory = subCategory;
+    if (fitLevel) params.fitLevel = fitLevel;
+    if (hideExperienced) params.hideExperienced = 'true';
+    if (walkIn) params.walkIn = 'true';
+    if (applyToday) params.applyToday = 'true';
+    if (hideAgency) params.hideAgency = 'true';
+    if (salaryMin) params.salaryMin = salaryMin;
+    if (salaryMax) params.salaryMax = salaryMax;
+    if (experience) params.experience = experience;
+    if (visaTag) params.visaTag = visaTag;
+    if (hasEmail) params.hasEmail = 'true';
+    if (hideHighScam) params.hideHighScam = 'true';
+    if (minMatchScore && Number(minMatchScore) > 0) params.minMatchScore = minMatchScore;
     if (sort) params.sort = sort;
     if (dateRange) params.dateRange = dateRange;
 
@@ -210,5 +250,47 @@ export async function endInterviewSession(sessionId) {
  */
 export async function runCode(language, code) {
     const { data } = await api.post('/code/run', { language, code });
+    return data;
+}
+
+// ─── JOB ANALYSIS & APPLICATION QUEUE ───
+
+export async function analyzeJobById(id) {
+    const { data } = await api.post(`/jobs/${id}/analyze`);
+    return data;
+}
+
+export async function prepareJobApplication(id) {
+    const { data } = await api.post(`/jobs/${id}/prepare-application`);
+    return data;
+}
+
+export async function updateJobStatus(id, status) {
+    const { data } = await api.patch(`/jobs/${id}/status`, { status });
+    return data;
+}
+
+export async function fetchApplications() {
+    const { data } = await api.get('/applications');
+    return data;
+}
+
+export async function approveAndSendApplication(id, payload = {}) {
+    const { data } = await api.post(`/applications/${id}/approve-and-send`, payload);
+    return data;
+}
+
+export async function skipApplication(id) {
+    const { data } = await api.post(`/applications/${id}/skip`);
+    return data;
+}
+
+export async function fetchApplicationPdfBlobUrl(id) {
+    const response = await api.get(`/applications/${id}/pdf`, { responseType: 'blob' });
+    return URL.createObjectURL(response.data);
+}
+
+export async function fetchSkillGap(includeExperienced = false) {
+    const { data } = await api.get('/jobs/skill-gap', { params: { includeExperienced: includeExperienced ? 'true' : 'false' } });
     return data;
 }

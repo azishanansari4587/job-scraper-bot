@@ -8,6 +8,9 @@ import ResumeManager from './components/ResumeManager';
 import ResumeBuilder from './components/ResumeBuilder';
 import MockInterview from './components/MockInterview';
 import ScheduleManager from './components/ScheduleManager';
+import ApplicationsManager from './components/ApplicationsManager';
+import ApplicationModal from './components/ApplicationModal';
+import SkillGapPage from './components/SkillGapPage';
 import { fetchJobs, fetchStats, triggerScrape } from './services/api';
 import { UserButton, useUser } from '@clerk/clerk-react';
 import { Sun, Moon, Zap, Menu, X } from 'lucide-react';
@@ -22,12 +25,17 @@ export default function Dashboard() {
     const [statsLoading, setStatsLoading] = useState(true);
     const [scraping, setScraping] = useState(false);
     const [toast, setToast] = useState(null);
+    const [selectedJob, setSelectedJob] = useState(null);
 
     // Mobile Drawer State
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const [filters, setFilters] = useState({
-        page: 1, limit: 20, platform: '', keyword: '', location: '', sort: 'newest', dateRange: '', country: '', city: ''
+        page: 1, limit: 20, platform: '', keyword: '', location: '', sort: 'newest', dateRange: '',
+        country: '', emirate: '', city: '', category: '', subCategory: '',
+        salaryMin: '', salaryMax: '', experience: '', visaTag: '',
+        hasEmail: false, hideHighScam: true, hideExperienced: true,
+        walkIn: false, applyToday: false, hideAgency: false, minMatchScore: 0,
     });
 
     // Theme toggle (synced with Navbar via localStorage)
@@ -198,6 +206,12 @@ export default function Dashboard() {
                                 <button className={`nav-btn ${activeTab === 'jobs' ? 'active' : ''}`} onClick={() => { setActiveTab('jobs'); setIsMobileMenuOpen(false); }}>
                                     💼 Job Listings
                                 </button>
+                                <button className={`nav-btn ${activeTab === 'applications' ? 'active' : ''}`} onClick={() => { setActiveTab('applications'); setIsMobileMenuOpen(false); }}>
+                                    📬 Applications
+                                </button>
+                                <button className={`nav-btn ${activeTab === 'skillgap' ? 'active' : ''}`} onClick={() => { setActiveTab('skillgap'); setIsMobileMenuOpen(false); }}>
+                                    📊 Skill Gap
+                                </button>
                                 <button className={`nav-btn ${activeTab === 'resume' ? 'active' : ''}`} onClick={() => { setActiveTab('resume'); setIsMobileMenuOpen(false); }}>
                                     📝 AI Resume Profile
                                 </button>
@@ -265,18 +279,57 @@ export default function Dashboard() {
                             </div>
                         </div>
                         <StatsBar stats={stats} loading={statsLoading} />
+
+                        {/* Walk-ins Strip */}
+                        {jobs.some((j) => j.walkIn) && (
+                            <div className="mb-5 p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/25">
+                                <div className="flex items-center justify-between mb-2">
+                                    <h3 className="text-xs font-black uppercase tracking-widest text-cyan-400">
+                                        🚶 UAE Walk-In Interviews ({jobs.filter((j) => j.walkIn).length})
+                                    </h3>
+                                </div>
+                                <div className="flex gap-3 overflow-x-auto pb-1 custom-scrollbar">
+                                    {jobs.filter((j) => j.walkIn).map((wj) => (
+                                        <div
+                                            key={`walkin-${wj.id}`}
+                                            onClick={() => setSelectedJob(wj)}
+                                            className="min-w-[260px] max-w-[320px] shrink-0 p-3 rounded-xl bg-[var(--bg-card)] border border-cyan-500/20 cursor-pointer hover:border-cyan-400 transition-colors"
+                                        >
+                                            <div className="font-bold text-xs truncate">{wj.title}</div>
+                                            <div className="text-[11px] text-gray-400 truncate">🏢 {wj.company || 'Unknown'} · {wj.emirate || wj.location || 'UAE'}</div>
+                                            {wj.walkInDetails && (
+                                                <div className="text-[11px] text-cyan-300 mt-1 line-clamp-2">{wj.walkInDetails}</div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         <div className="w-full overflow-x-auto pb-4 custom-scrollbar">
-                            <JobTable jobs={jobs} loading={loading} pagination={pagination} onPageChange={handlePageChange} onLimitChange={handleLimitChange} currentLimit={filters.limit} />
+                            <JobTable jobs={jobs} loading={loading} pagination={pagination} onPageChange={handlePageChange} onLimitChange={handleLimitChange} currentLimit={filters.limit} onSelectJob={setSelectedJob} />
                         </div>
                     </div>
                 )}
 
+                {activeTab === 'applications' && <ApplicationsManager showToast={showToast} />}
+                {activeTab === 'skillgap' && <SkillGapPage showToast={showToast} />}
                 {activeTab === 'resume' && <ResumeProfile showToast={showToast} />}
                 {activeTab === 'builder' && <ResumeBuilder showToast={showToast} />}
                 {activeTab === 'static' && <ResumeManager showToast={showToast} />}
                 {activeTab === 'schedules' && <ScheduleManager showToast={showToast} />}
                 {activeTab === 'interview' && <MockInterview showToast={showToast} />}
             </main>
+
+            {/* --- JOB DETAIL & APPLICATION MODAL --- */}
+            {selectedJob && (
+                <ApplicationModal
+                    job={selectedJob}
+                    onClose={() => setSelectedJob(null)}
+                    showToast={showToast}
+                    onUpdated={() => { loadJobs(); loadStats(); }}
+                />
+            )}
 
             {/* --- GLOBAL TOAST --- */}
             <AnimatePresence>

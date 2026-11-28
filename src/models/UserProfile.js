@@ -32,28 +32,75 @@ const UserProfile = sequelize.define('UserProfile', {
     title: {
         type: DataTypes.STRING(255),
         allowNull: true,
-        description: 'Current or target job title'
+        description: 'Current or target job title',
     },
     skills: {
         type: DataTypes.TEXT,
         allowNull: true,
-        description: 'Comma separated list of skills'
+        description: 'Comma separated list of skills',
     },
     experience: {
         type: DataTypes.TEXT,
         allowNull: true,
-        description: 'Plain text description of work experience'
+        description: 'Plain text description of work experience',
     },
     education: {
         type: DataTypes.TEXT,
         allowNull: true,
-        description: 'Plain text description of education'
+        description: 'Plain text description of education',
     },
     baseResumeText: {
         type: DataTypes.TEXT('long'),
         allowNull: true,
         field: 'base_resume_text',
-        description: 'Full text of the original base resume'
+        description: 'Full text of the original base resume',
+    },
+    targetCountries: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        field: 'target_countries',
+    },
+    targetRoleGroups: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        field: 'target_role_groups',
+    },
+    visaStatus: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+        field: 'visa_status',
+    },
+    noticePeriod: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+        field: 'notice_period',
+    },
+    expectedSalary: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        field: 'expected_salary',
+    },
+    linkedinUrl: {
+        type: DataTypes.STRING(500),
+        allowNull: true,
+        field: 'linkedin_url',
+    },
+    portfolioUrl: {
+        type: DataTypes.STRING(500),
+        allowNull: true,
+        field: 'portfolio_url',
+    },
+    projects: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+    },
+    certifications: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+    },
+    languages: {
+        type: DataTypes.TEXT,
+        allowNull: true,
     },
 }, {
     tableName: 'user_profiles',

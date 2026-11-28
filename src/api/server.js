@@ -24,6 +24,7 @@ function createServer() {
     app.use('/api/resumes', require('./routes/resumeRoutes'));
     app.use('/api/newsletter', require('./routes/newsletterRoutes'));
     app.use('/api/schedules', require('./routes/scheduleRoutes'));
+    app.use('/api/applications', require('./routes/applicationRoutes'));
     app.use('/api/interview', require('./routes/interviewRoutes'));
     app.use('/api/code', codeRoutes);
 
@@ -42,6 +43,7 @@ function createServer() {
 }
 
 function startServer() {
+    config.assertRequiredEnv();
     const app = createServer();
     app.listen(config.api.port, () => {
         console.log(`🌐 API server running on http://localhost:${config.api.port}`);

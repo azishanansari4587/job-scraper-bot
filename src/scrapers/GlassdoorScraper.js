@@ -1,68 +1,40 @@
 const BaseScraper = require('./BaseScraper');
+const { parseGlassdoorListing, parseGlassdoorDetail } = require('./parsers');
+
+const SELECTORS = {
+    card: '[data-test="jobListing"], .JobsList_jobListItem__wjTHv',
+    title: '[data-test="job-title"], a[data-test="job-link"]',
+    company: '[data-test="emp-name"]',
+    location: '[data-test="emp-location"]',
+    description: '.JobDetails_jobDescription__uW_fK, [data-test="description"]',
+};
 
 class GlassdoorScraper extends BaseScraper {
     constructor() {
         super('Glassdoor');
+        this.selectors = SELECTORS;
+        this.maxPages = 1;
     }
 
-    buildUrl(keyword, location) {
-        const params = new URLSearchParams();
-        params.set('sc.keyword', keyword);
-        if (location && location.toLowerCase() !== 'remote') {
-            params.set('locT', 'C');
-            params.set('locKeyword', location);
+    buildUrl(keyword, location = 'Dubai', pageNum = 1) {
+        const kwSlug = String(keyword || 'developer').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-');
+        const locLower = String(location || '').toLowerCase();
+        if (locLower.includes('abu dhabi')) {
+            return `https://www.glassdoor.com/Job/abu-dhabi-${kwSlug}-jobs-SRCH_IL.0,9_IC2527722_KO10,${10 + kwSlug.length}.htm`;
         }
-        return `https://www.glassdoor.com/Job/jobs.htm?${params.toString()}`;
+        return `https://www.glassdoor.com/Job/dubai-${kwSlug}-jobs-SRCH_IL.0,5_IC2204498_KO6,${6 + kwSlug.length}.htm${pageNum > 1 ? `?p=${pageNum}` : ''}`;
     }
 
     getWaitTime() {
-        return 6000; // Glassdoor is heavy, needs more time
+        return 5000;
     }
 
-    async extractJobs(page) {
-        // Scroll to load lazy content
-        for (let i = 0; i < 3; i++) {
-            await page.evaluate(() => window.scrollBy(0, 600));
-            await page.waitForTimeout(1000);
-        }
+    parseListingHtml(html) {
+        return parseGlassdoorListing(html);
+    }
 
-        return await page.evaluate(() => {
-            const results = [];
-            const cards = document.querySelectorAll(
-                '[data-test="jobListing"], .react-job-listing, li[data-id], .JobsList_jobListItem__wjTHv, [class*="JobCard"]'
-            );
-
-            cards.forEach((card) => {
-                const titleEl = card.querySelector(
-                    '[data-test="job-title"], a[data-test="job-link"], .job-title, [class*="jobTitle"] a, a[href*="/job-listing/"]'
-                );
-                const title = titleEl?.innerText.trim();
-                const link = titleEl?.href || titleEl?.closest('a')?.href;
-
-                const company = card.querySelector(
-                    '[data-test="emp-name"], .employer-name, [class*="EmployerProfile"], [class*="companyName"]'
-                )?.innerText.trim();
-
-                const loc = card.querySelector(
-                    '[data-test="emp-location"], .location, [class*="location"], [class*="Location"]'
-                )?.innerText.trim();
-
-                const salary = card.querySelector(
-                    '[data-test="detailSalary"], .salary-estimate, [class*="salary"], [class*="SalaryEstimate"]'
-                )?.innerText.trim() || null;
-
-                if (title && link) {
-                    results.push({
-                        title,
-                        company,
-                        location: loc || 'Remote',
-                        link: link.startsWith('http') ? link : 'https://www.glassdoor.com' + link,
-                        salary,
-                    });
-                }
-            });
-            return results;
-        });
+    parseDetailHtml(html, url) {
+        return parseGlassdoorDetail(html, url);
     }
 }
 

@@ -1,71 +1,47 @@
 const BaseScraper = require('./BaseScraper');
+const { parseGulfTalentListing, parseGulfTalentDetail } = require('./parsers');
+
+const SELECTORS = {
+    card: '.job-listing, .job-card, tr.job, .listing-item',
+    title: 'a[href*="/jobs/"], h2 a, h3 a',
+    company: '.company-name, .employer',
+    location: '.location, [class*="location"]',
+    description: '.job-description, #job-description',
+};
 
 class GulfTalentScraper extends BaseScraper {
     constructor() {
         super('GulfTalent');
+        this.selectors = SELECTORS;
     }
 
-    buildUrl(keyword, location) {
+    buildUrl(keyword, location = 'UAE', pageNum = 1) {
         const params = new URLSearchParams();
-        params.set('keywords', keyword);
-        if (location && location.toLowerCase() !== 'remote') {
-            params.set('location', location);
-        }
-        return `https://www.gulftalent.com/jobs?${params.toString()}`;
+        if (keyword) params.set('keywords', keyword);
+        if (pageNum > 1) params.set('start', String((pageNum - 1) * 25));
+        const locLower = String(location || '').toLowerCase();
+        const pathPrefix = locLower.includes('saudi') ? 'saudi-arabia'
+            : locLower.includes('qatar') ? 'qatar'
+            : 'uae';
+        return `https://www.gulftalent.com/${pathPrefix}/jobs?${params.toString()}`;
     }
 
-    getWaitTime() {
-        return 5000;
+    shouldCaptureApiResponse(url) {
+        return url.includes('/api/jobs/search');
     }
 
-    async extractJobs(page) {
-        for (let i = 0; i < 3; i++) {
-            await page.evaluate(() => window.scrollBy(0, 600));
-            await page.waitForTimeout(800);
-        }
+    async extractListing(page, apiPayloads) {
+        const html = await page.content();
+        const apiHit = apiPayloads.find((p) => p.url.includes('/api/jobs/search') && Array.isArray(p.data?.positions) && p.data.positions.length > 0);
+        return this.parseListingHtml(html, apiHit ? apiHit.data : null);
+    }
 
-        return await page.evaluate(() => {
-            const results = [];
-            const cards = document.querySelectorAll(
-                '.job-listing, .job-card, [class*="JobCard"], [class*="job-item"], tr.job, .listing-item'
-            );
+    parseListingHtml(html, apiJson = null) {
+        return parseGulfTalentListing(html, apiJson);
+    }
 
-            cards.forEach((card) => {
-                const titleEl = card.querySelector(
-                    'a[href*="/job/"], h2 a, h3 a, .job-title a, [class*="title"] a'
-                );
-                const title = titleEl?.innerText.trim();
-                const link = titleEl?.href;
-
-                const company = card.querySelector(
-                    '.company-name, [class*="company"], [class*="Company"], .employer'
-                )?.innerText.trim();
-
-                const loc = card.querySelector(
-                    '.location, [class*="location"], [class*="Location"]'
-                )?.innerText.trim();
-
-                const salary = card.querySelector(
-                    '[class*="salary"], [class*="Salary"], .compensation'
-                )?.innerText.trim() || null;
-
-                const experience = card.querySelector(
-                    '[class*="experience"], [class*="Experience"]'
-                )?.innerText.trim() || null;
-
-                if (title && link) {
-                    results.push({
-                        title,
-                        company,
-                        location: loc || 'Gulf Region',
-                        link: link.startsWith('http') ? link : 'https://www.gulftalent.com' + link,
-                        salary,
-                        experienceLevel: experience,
-                    });
-                }
-            });
-            return results;
-        });
+    parseDetailHtml(html, url) {
+        return parseGulfTalentDetail(html, url);
     }
 }
 
