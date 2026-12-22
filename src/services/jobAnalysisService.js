@@ -141,9 +141,9 @@ function higherRisk(a, b) {
  */
 function computeWeightedBreakdown(job, profile, llmData = {}, now = new Date()) {
     // 1. Role-group fit (30 pts)
-    const targetGroups = (profile?.targetRoleGroups || 'IT_SUPPORT,WEB,NON_IT').toUpperCase();
+    const targetGroups = (profile?.targetRoleGroups || 'IT_SUPPORT,WEB,NON_IT,WAREHOUSE,DATA_ENTRY,ECOM_OPS').toUpperCase();
     let roleGroupFit = 15;
-    if (job?.subCategory && ['IT_SUPPORT', 'WEB', 'NON_IT'].includes(job.subCategory)) {
+    if (job?.subCategory && ['IT_SUPPORT', 'WEB', 'NON_IT', 'WAREHOUSE', 'DATA_ENTRY', 'ECOM_OPS'].includes(job.subCategory)) {
         roleGroupFit = targetGroups.includes(job.subCategory) || targetGroups.includes('ALL') || (job.category === 'IT' && targetGroups.includes('IT'))
             ? 30
             : 12;

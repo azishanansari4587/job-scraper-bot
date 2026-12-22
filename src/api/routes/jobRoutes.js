@@ -7,6 +7,7 @@ const { analyzeJob } = require('../../services/jobAnalysisService');
 const { getSkillGapForUser } = require('../../services/skillGapService');
 const AutoApplier = require('../../scrapers/AutoApplier');
 const { requireAuth } = require('../middleware/auth');
+const config = require('../../config/env');
 
 router.use(requireAuth);
 
@@ -416,7 +417,7 @@ router.post('/:id/generate-resume', async (req, res) => {
  */
 router.post('/:id/prepare-application', async (req, res) => {
     try {
-        const job = await Job.findOne({ where: { id: req.params.id, userId: req.user.id } });
+        const job = await Job.findOne({ where: { id: req.params.id, userId: { [Op.in]: [req.user.id, config.scheduler.ownerUserId] } } });
         if (!job) {
             return res.status(404).json({ success: false, error: 'Job not found' });
         }

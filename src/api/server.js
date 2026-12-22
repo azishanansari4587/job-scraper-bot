@@ -18,6 +18,7 @@ function createServer() {
     });
 
     // Routes
+    app.use('/api/public', require('./routes/publicRoutes')); // no auth: read-only job pool
     app.use('/api/jobs', jobRoutes);
     app.use('/api/scrape', scrapeRoutes);
     app.use('/api/profile', require('./routes/profileRoutes'));

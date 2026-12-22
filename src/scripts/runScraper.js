@@ -6,6 +6,8 @@
  *   node src/scripts/runScraper.js "React Developer" "Mumbai"
  *   node src/scripts/runScraper.js "Node.js" "Remote" "indeed"
  *   node src/scripts/runScraper.js  (uses defaults from .env)
+ *   node src/scripts/runScraper.js pack:WAREHOUSE "Dubai, UAE"   (every term of one group: IT, NON_IT, WAREHOUSE, DATA_ENTRY, ECOM_OPS)
+ *   node src/scripts/runScraper.js pack:ALL "Dubai, UAE"         (all groups)
  */
 const { syncDatabase } = require('../models');
 const ScraperManager = require('../scrapers/ScraperManager');
@@ -23,12 +25,17 @@ async function run() {
     await syncDatabase();
 
     const manager = new ScraperManager();
-    let jobs;
+    const terms = require('../config/searchTerms');
+    const pack = keyword.startsWith('pack:') ? keyword.slice(5).toUpperCase() : null;
+    const keywords = !pack ? [keyword]
+        : pack === 'ALL' ? [...new Set([...terms.IT, ...terms.NON_IT])]
+        : terms[pack] || (() => { throw new Error(`Unknown pack "${pack}"`); })();
 
-    if (platform) {
-        jobs = await manager.runSingle(platform, keyword, location, userId);
-    } else {
-        jobs = await manager.runAll(keyword, location, userId);
+    const jobs = [];
+    for (const kw of keywords) {
+        jobs.push(...(platform
+            ? await manager.runSingle(platform, kw, location, userId)
+            : await manager.runAll(kw, location, userId)));
     }
 
     console.log(`\n✅ Done! ${jobs.length} new jobs saved to database.\n`);
