@@ -110,6 +110,17 @@ export default function PublicJobs({ lang }) {
     const timer = setTimeout(() => setScrapingActive(false), 4000);
     return () => clearTimeout(timer);
   }, [keyword, emirate, freshersOnly, visaProvided, walkIn, page]);
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setPage(1);
+    loadJobsData();
+  };
+
+  const handleChipClick = (chipId) => {
+    setKeyword(chipId);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-12 pb-16">
       <section className="bg-gradient-to-b from-indigo-900 to-slate-950 text-white py-16 px-4">
@@ -178,17 +189,4 @@ export default function PublicJobs({ lang }) {
         </div>
       </section>
     </div>
-  );
-}
-
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    setPage(1);
-    loadJobsData();
-  };
-
-  const handleChipClick = (chipId) => {
-    setKeyword(chipId);
-    setPage(1);
-  };
+  )};
