@@ -16,7 +16,7 @@ require.cache[modelsPath] = {
 const router = require(path.join('..', 'src', 'api', 'routes', 'publicRoutes'));
 
 async function withServer(fn) {
-    const app = express().use('/api/public', router);
+    const app = express().use(express.json()).use('/api/public', router);
     const server = app.listen(0);
     try { await fn(`http://127.0.0.1:${server.address().port}/api/public`); } finally { server.close(); }
 }
@@ -38,5 +38,14 @@ test('public job detail returns 404 for unknown id', async () => {
     await withServer(async (base) => {
         assert.equal((await fetch(`${base}/jobs/1`)).status, 200);
         assert.equal((await fetch(`${base}/jobs/999`)).status, 404);
+    });
+});
+
+test('public search rejects bad keywords before any scraping', async () => {
+    await withServer(async (base) => {
+        const post = (body) => fetch(`${base}/search`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        assert.equal((await post({ keyword: '' })).status, 400);
+        assert.equal((await post({ keyword: 'x'.repeat(41) })).status, 400);
+        assert.equal((await post({ keyword: '<script>alert(1)</script>' })).status, 400);
     });
 });

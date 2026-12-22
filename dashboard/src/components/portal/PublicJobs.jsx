@@ -3,31 +3,35 @@ import { Link } from 'react-router-dom';
 import { Search, MapPin, Building2, Clock, FileText, ArrowRight } from 'lucide-react';
 import PortalShell from './PortalShell';
 import JobBadges, { timeAgo } from './JobBadges';
-import { fetchPublicJobs } from '../../services/api';
+import { fetchPublicJobs, startLiveSearch, fetchLiveStatus } from '../../services/api';
 
-const CATEGORIES = [
-    { label: 'All jobs', value: '' },
-    { label: '📦 Warehouse', value: 'WAREHOUSE' },
-    { label: '⌨️ Data Entry', value: 'DATA_ENTRY' },
-    { label: '🛒 E-commerce', value: 'ECOM_OPS' },
-    { label: '🖥️ IT Support', value: 'IT_SUPPORT' },
-    { label: '💻 Web / Software', value: 'WEB' },
-    { label: '💼 Sales & Admin', value: 'NON_IT' },
+// One tap = one search: the portal scrapes only this job type, nothing else.
+const CHIPS = [
+    { label: 'All jobs', keyword: '' },
+    { label: '📦 Warehouse', keyword: 'Warehouse' },
+    { label: '⌨️ Data Entry', keyword: 'Data Entry' },
+    { label: '🛒 E-commerce', keyword: 'E-commerce' },
+    { label: '🖥️ IT Support', keyword: 'IT Support' },
+    { label: '💻 Web Developer', keyword: 'Web Developer' },
+    { label: '💼 Sales', keyword: 'Sales' },
 ];
 const EMIRATES = ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain'];
 
 export default function PublicJobs() {
     const [form, setForm] = useState({ keyword: '', emirate: '' });
-    const [query, setQuery] = useState({ keyword: '', emirate: '', subCategory: '', page: 1 });
+    const [query, setQuery] = useState({ keyword: '', emirate: '', page: 1, tick: 0 });
     const [jobs, setJobs] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+    const [live, setLive] = useState(''); // '' | queued | running | fresh | failed | busy
+    const [notice, setNotice] = useState('');
 
     useEffect(() => {
         let cancelled = false;
         setLoading(true); setError(false);
-        fetchPublicJobs({ ...query, limit: 12 })
+        const { tick, ...params } = query; // tick only forces a refresh while the scrape runs
+        fetchPublicJobs({ ...params, limit: 12 })
             .then((res) => {
                 if (cancelled) return;
                 // page 1 replaces the list, later pages append ("Load more")
@@ -39,8 +43,28 @@ export default function PublicJobs() {
         return () => { cancelled = true; };
     }, [query]);
 
-    const search = (e) => { e.preventDefault(); setQuery((q) => ({ ...q, ...form, page: 1 })); };
-    const pickCategory = (subCategory) => setQuery((q) => ({ ...q, subCategory, page: 1 }));
+    // Show saved jobs right away, and ask the server to fetch fresh ones for this search only.
+    const go = (keyword, emirate) => {
+        setForm({ keyword, emirate }); setNotice(''); setLive('');
+        setQuery((q) => ({ keyword, emirate, page: 1, tick: q.tick + 1 }));
+        if (!keyword) return;
+        startLiveSearch({ keyword, emirate })
+            .then((r) => setLive(r.status))
+            .catch((err) => setNotice(err.response?.data?.error || 'Live search is not available right now. Showing saved jobs.'));
+    };
+    const search = (e) => { e.preventDefault(); go(form.keyword.trim(), form.emirate); };
+
+    // While the scrape runs, check its status and refresh the list so new jobs appear by themselves.
+    useEffect(() => {
+        if (live !== 'queued' && live !== 'running') return undefined;
+        const timer = setInterval(() => {
+            fetchLiveStatus(query).then((r) => {
+                setLive(r.status === 'none' ? 'failed' : r.status);
+                setQuery((q) => ({ ...q, page: 1, tick: q.tick + 1 }));
+            }).catch(() => setLive('failed'));
+        }, 6000);
+        return () => clearInterval(timer);
+    }, [live, query.keyword, query.emirate]);
 
     return (
         <PortalShell>
@@ -69,9 +93,9 @@ export default function PublicJobs() {
 
             <main className="mx-auto -mt-8 max-w-6xl px-4">
                 <div className="flex gap-2 overflow-x-auto pb-2">
-                    {CATEGORIES.map((c) => (
-                        <button key={c.value} onClick={() => pickCategory(c.value)}
-                            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium shadow-sm transition ${query.subCategory === c.value
+                    {CHIPS.map((c) => (
+                        <button key={c.label} onClick={() => go(c.keyword, form.emirate)}
+                            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium shadow-sm transition ${query.keyword === c.keyword
                                 ? 'border-indigo-600 bg-indigo-600 text-white'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'}`}>
                             {c.label}
@@ -81,8 +105,18 @@ export default function PublicJobs() {
 
                 <p className="mt-6 text-sm text-slate-500">{loading && jobs.length === 0 ? 'Loading jobs…' : `${total} jobs found`}</p>
 
+                {(live === 'queued' || live === 'running') && (
+                    <p className="mt-4 flex items-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
+                        <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent" />
+                        Looking for the latest &ldquo;{query.keyword}&rdquo; jobs on Gulf job sites. New jobs will show up here by themselves (about 1-3 minutes).
+                    </p>
+                )}
+                {live === 'fresh' && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">Latest &ldquo;{query.keyword}&rdquo; jobs are loaded.</p>}
+                {(live === 'failed' || live === 'busy') && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">We could not fetch new jobs right now, so you see saved jobs. Please try again in a few minutes.</p>}
+                {notice && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{notice}</p>}
+
                 {error && <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">Could not load jobs. Please try again in a minute.</p>}
-                {!loading && !error && jobs.length === 0 && (
+                {!loading && !error && jobs.length === 0 && live !== 'queued' && live !== 'running' && (
                     <p className="mt-6 rounded-xl bg-white p-8 text-center text-slate-500 dark:bg-white/5">No jobs match this search yet. Try a shorter keyword or another emirate.</p>
                 )}
 

@@ -307,3 +307,14 @@ export async function fetchPublicJob(id) {
     const { data } = await api.get(`/public/jobs/${id}`);
     return data;
 }
+
+// Starts a live scrape for what the visitor searched; returns { status }.
+export async function startLiveSearch({ keyword, emirate }) {
+    const { data } = await api.post('/public/search', { keyword, emirate });
+    return data;
+}
+
+export async function fetchLiveStatus({ keyword, emirate }) {
+    const { data } = await api.get('/public/search/status', { params: { keyword, emirate: emirate || undefined } });
+    return data;
+}
