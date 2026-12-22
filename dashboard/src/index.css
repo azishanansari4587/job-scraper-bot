@@ -11,8 +11,38 @@
 */
 
 @layer base {
+  /* Design System Color Tokens */
+  :root {
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --accent-success: #10b981;
+    --accent-warning: #f59e0b;
+    --accent-visa: #0ea5e9;
+    --surface: #ffffff;
+    --surface-muted: #f8fafc;
+    --border-color: #e2e8f0;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --radius-card: 1rem;
+    --shadow-soft: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
+  }
 
-  /* ============ CSS VARIABLES ============ */
+  html.dark {
+    --primary: #6366f1;
+    --primary-hover: #818cf8;
+    --accent-success: #34d399;
+    --accent-warning: #fbbf24;
+    --accent-visa: #38bdf8;
+    --surface: #1e1b4b;
+    --surface-muted: #0f172a;
+    --border-color: rgba(255, 255, 255, 0.1);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --radius-card: 1rem;
+    --shadow-soft: 0 4px 25px -2px rgba(0, 0, 0, 0.4);
+  }
+}
+
 
   /* ---- LIGHT MODE (default) ---- */
   :root {
