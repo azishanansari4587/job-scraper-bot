@@ -177,10 +177,11 @@ export default function PublicJobs({ lang }) {
     </div>
   );
 }
+)}
 
     const timer = setTimeout(() => setScrapingActive(false), 4000);
     return () => clearTimeout(timer);
-  }, [keyword, emirate, freshersOnly, visaProvided, walkIn, page]);
+  } [keyword, emirate, freshersOnly, visaProvided, walkIn, page]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

@@ -46,6 +46,7 @@ export default function PortalShell({ children, lang, setLang, theme, setTheme }
       rights: '© 2026 GulfJobPortal AI. UAE और GCC के लिए मुफ्त और विश्वसनीय नौकरियां।',
       fraudAlert: 'सावधानी: यूएई में वैध नियोक्ता भर्ती, वीजा या मेडिकल के लिए कभी शुल्क नहीं लेते।'
     }
+  }
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#080812] text-slate-900 dark:text-slate-100 font-sans">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:p-4 focus:bg-indigo-600 focus:text-white font-bold">{t.skipToContent}</a>
@@ -99,4 +100,4 @@ export default function PortalShell({ children, lang, setLang, theme, setTheme }
   );
 }
 
-  }[lang];
+[lang];
