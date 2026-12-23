@@ -402,6 +402,7 @@ export const TEMPLATES = [
         description: 'Clean single-column layout with clear sections. Best for traditional industries.',
         icon: '📄',
         color: '#3b82f6',
+        atsSafe: true,
         Component: ClassicProfessional,
     },
     {
@@ -410,6 +411,7 @@ export const TEMPLATES = [
         description: 'Two-column sidebar layout with accent colors. Great for creative roles.',
         icon: '✨',
         color: '#8b5cf6',
+        atsSafe: false,
         Component: ModernMinimal,
     },
     {
@@ -418,6 +420,7 @@ export const TEMPLATES = [
         description: 'Strong header, bold typography. Perfect for senior/leadership positions.',
         icon: '👔',
         color: '#0891b2',
+        atsSafe: false,
         Component: ExecutiveBold,
     },
     {
@@ -426,6 +429,7 @@ export const TEMPLATES = [
         description: 'Developer-focused with monospace headings & skills grid. Ideal for tech roles.',
         icon: '💻',
         color: '#10b981',
+        atsSafe: false,
         Component: TechClean,
     },
 ];

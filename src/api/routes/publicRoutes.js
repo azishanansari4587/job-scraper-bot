@@ -4,13 +4,26 @@ const router = express.Router();
 const { Job } = require('../../models');
 const config = require('../../config/env');
 const liveSearch = require('../services/liveSearch');
+const { classifyJobByRules } = require('../../config/taxonomy');
 
 // Public, read-only view of the shared job pool (owned by SYSTEM_OWNER_USER_ID).
 // Never exposes contact emails; high scam-risk jobs are always hidden.
 const LIST_FIELDS = [
     'id', 'title', 'company', 'location', 'emirate', 'category', 'subCategory', 'fitLevel',
-    'employmentType', 'salaryRange', 'visaInfo', 'walkIn', 'postedAt', 'createdAt', 'platform',
+    'employmentType', 'salaryRange', 'visaInfo', 'walkIn', 'postedAt', 'postedAtDate', 'createdAt', 'platform',
+    'experienceMin', 'experienceMax',
 ];
+
+// Role groups specific enough that "warehouse" should also show storekeeper/forklift jobs.
+const TOPIC_GROUPS = ['WAREHOUSE', 'DATA_ENTRY', 'ECOM_OPS', 'IT_SUPPORT', 'WEB'];
+
+function keywordFilter(keyword) {
+    const like = `%${keyword}%`;
+    const any = [{ title: { [Op.like]: like } }, { company: { [Op.like]: like } }];
+    const topic = classifyJobByRules({ title: keyword });
+    if (topic.score > 0 && TOPIC_GROUPS.includes(topic.subCategory)) any.push({ subCategory: topic.subCategory });
+    return { [Op.or]: any };
+}
 
 const poolWhere = () => ({
     userId: config.scheduler.ownerUserId,
@@ -22,16 +35,14 @@ router.get('/jobs', async (req, res) => {
     try {
         const page = Math.max(1, parseInt(req.query.page, 10) || 1);
         const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 12));
-        const { keyword, emirate, subCategory } = req.query;
+        const { keyword, emirate, subCategory, fresher, visa, walkIn } = req.query;
 
         const where = poolWhere();
         const and = [];
-        if (keyword) {
-            and.push({ [Op.or]: [
-                { title: { [Op.like]: `%${keyword}%` } },
-                { company: { [Op.like]: `%${keyword}%` } },
-            ] });
-        }
+        if (keyword) and.push(keywordFilter(String(keyword).slice(0, 40)));
+        if (fresher === '1') where.fitLevel = 'FRESHER_FRIENDLY';
+        if (visa === '1') where.visaInfo = 'VISA_PROVIDED';
+        if (walkIn === '1') where.walkIn = true;
         if (emirate) and.push({ [Op.or]: [{ emirate }, { location: { [Op.like]: `%${emirate}%` } }] });
         if (subCategory) where.subCategory = { [Op.in]: String(subCategory).split(',').map((s) => s.trim()).filter(Boolean) };
         if (and.length) where[Op.and] = and;
@@ -87,6 +98,7 @@ router.post('/search', (req, res) => {
         const now = Date.now();
         const recent = (hits.get(req.ip) || []).filter((t) => now - t < 3600000);
         if (recent.length >= 5) return res.status(429).json({ success: false, error: 'Too many new searches. Please try again in an hour.' });
+        if (hits.size > 5000) for (const [ip, ts] of hits) if (now - ts[ts.length - 1] > 3600000) hits.delete(ip);
         hits.set(req.ip, [...recent, now]);
     }
     res.json({ success: true, status: liveSearch.request(q.keyword, q.location) });

@@ -49,3 +49,23 @@ test('public search rejects bad keywords before any scraping', async () => {
         assert.equal((await post({ keyword: '<script>alert(1)</script>' })).status, 400);
     });
 });
+
+// Sequelize keeps Op.and / Op.or as symbol keys; read the keyword's OR list out of the captured query.
+const keywordConditions = (where) => {
+    const andList = where[Object.getOwnPropertySymbols(where)[0]];
+    const orGroup = andList[0];
+    return orGroup[Object.getOwnPropertySymbols(orGroup)[0]];
+};
+
+test('keyword search also matches the role group, and filters map to real columns', async () => {
+    await withServer(async (base) => {
+        await fetch(`${base}/jobs?keyword=warehouse&fresher=1&visa=1&walkIn=1`);
+        assert.ok(keywordConditions(lastQuery.where).some((c) => c.subCategory === 'WAREHOUSE'), 'storekeeper-type jobs must be included');
+        assert.equal(lastQuery.where.fitLevel, 'FRESHER_FRIENDLY');
+        assert.equal(lastQuery.where.visaInfo, 'VISA_PROVIDED');
+        assert.equal(lastQuery.where.walkIn, true);
+
+        await fetch(`${base}/jobs?keyword=sales`); // generic group: must NOT pull in every sales job
+        assert.equal(keywordConditions(lastQuery.where).some((c) => c.subCategory), false);
+    });
+});

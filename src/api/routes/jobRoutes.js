@@ -418,7 +418,8 @@ router.post('/:id/generate-resume', async (req, res) => {
 router.post('/:id/prepare-application', async (req, res) => {
     try {
         const job = await Job.findOne({ where: { id: req.params.id, userId: { [Op.in]: [req.user.id, config.scheduler.ownerUserId] } } });
-        if (!job) {
+        // Shared-pool jobs flagged as likely scams are hidden from the portal and cannot be applied to by id either.
+        if (!job || (job.userId !== req.user.id && job.scamRisk === 'high')) {
             return res.status(404).json({ success: false, error: 'Job not found' });
         }
 

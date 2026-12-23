@@ -1,57 +1,59 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, MapPin, Building2, Clock, FileText, ArrowRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, FileText, MapPin, Search, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import PortalShell from './PortalShell';
-import JobBadges, { timeAgo } from './JobBadges';
+import { usePortal } from './PortalContext';
+import JobCard, { JobCardSkeleton } from './JobCard';
 import { fetchPublicJobs, startLiveSearch, fetchLiveStatus } from '../../services/api';
 
 // One tap = one search: the portal scrapes only this job type, nothing else.
-const CHIPS = [
-    { label: 'All jobs', keyword: '' },
-    { label: '📦 Warehouse', keyword: 'Warehouse' },
-    { label: '⌨️ Data Entry', keyword: 'Data Entry' },
-    { label: '🛒 E-commerce', keyword: 'E-commerce' },
-    { label: '🖥️ IT Support', keyword: 'IT Support' },
-    { label: '💻 Web Developer', keyword: 'Web Developer' },
-    { label: '💼 Sales', keyword: 'Sales' },
-];
+const CHIPS = ['Warehouse', 'Data Entry', 'E-commerce', 'Driver', 'Sales', 'IT Support'];
+const CHIP_ICONS = { Warehouse: '📦', 'Data Entry': '⌨️', 'E-commerce': '🛒', Driver: '🚚', Sales: '💼', 'IT Support': '🖥️' };
 const EMIRATES = ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Fujairah', 'Umm Al Quwain'];
+const POLL_MS = 6000;
 
-export default function PublicJobs() {
-    const [form, setForm] = useState({ keyword: '', emirate: '' });
-    const [query, setQuery] = useState({ keyword: '', emirate: '', page: 1, tick: 0 });
+function Home() {
+    const { t } = usePortal();
+    const [params] = useSearchParams();
+    const [form, setForm] = useState({ keyword: params.get('q') || '', emirate: '' });
+    const [filters, setFilters] = useState({ fresher: false, visa: false, walkIn: false });
+    const [query, setQuery] = useState({ keyword: params.get('q') || '', emirate: '', page: 1, tick: 0 });
     const [jobs, setJobs] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [live, setLive] = useState(''); // '' | queued | running | fresh | failed | busy
     const [notice, setNotice] = useState('');
+    const searchId = useRef(0); // ignores answers for a search the visitor has already replaced
 
     useEffect(() => {
         let cancelled = false;
         setLoading(true); setError(false);
-        const { tick, ...params } = query; // tick only forces a refresh while the scrape runs
-        fetchPublicJobs({ ...params, limit: 12 })
+        const { tick, ...rest } = query; // tick only forces a refresh while the scrape runs
+        const flags = Object.fromEntries(Object.entries(filters).filter(([, on]) => on).map(([k]) => [k, '1']));
+        fetchPublicJobs({ ...rest, ...flags, limit: 12 })
             .then((res) => {
                 if (cancelled) return;
-                // page 1 replaces the list, later pages append ("Load more")
-                setJobs((prev) => (query.page === 1 ? res.data : [...prev, ...res.data]));
+                setJobs((prev) => (query.page === 1 ? res.data : [...prev, ...res.data])); // page 1 replaces, later pages append
                 setTotal(res.pagination.total);
             })
             .catch(() => !cancelled && setError(true))
             .finally(() => !cancelled && setLoading(false));
         return () => { cancelled = true; };
-    }, [query]);
+    }, [query, filters]);
 
     // Show saved jobs right away, and ask the server to fetch fresh ones for this search only.
     const go = (keyword, emirate) => {
-        setForm({ keyword, emirate }); setNotice(''); setLive('');
+        searchId.current += 1; setForm({ keyword, emirate }); setNotice(''); setLive('');
         setQuery((q) => ({ keyword, emirate, page: 1, tick: q.tick + 1 }));
         if (!keyword) return;
+        const id = ++searchId.current;
         startLiveSearch({ keyword, emirate })
-            .then((r) => setLive(r.status))
-            .catch((err) => setNotice(err.response?.data?.error || 'Live search is not available right now. Showing saved jobs.'));
+            .then((r) => id === searchId.current && setLive(r.status))
+            .catch((err) => id === searchId.current && setNotice(err.response?.data?.error || t.busy));
     };
+    useEffect(() => { if (query.keyword) go(query.keyword, ''); }, []); // opened from a link like /jobs?q=Warehouse
+    const toggleFilter = (name) => { setFilters((f) => ({ ...f, [name]: !f[name] })); setQuery((q) => ({ ...q, page: 1 })); };
     const search = (e) => { e.preventDefault(); go(form.keyword.trim(), form.emirate); };
 
     // While the scrape runs, check its status and refresh the list so new jobs appear by themselves.
@@ -62,98 +64,112 @@ export default function PublicJobs() {
                 setLive(r.status === 'none' ? 'failed' : r.status);
                 setQuery((q) => ({ ...q, page: 1, tick: q.tick + 1 }));
             }).catch(() => setLive('failed'));
-        }, 6000);
+        }, POLL_MS);
         return () => clearInterval(timer);
     }, [live, query.keyword, query.emirate]);
 
+    const scraping = live === 'queued' || live === 'running';
+    const pill = (on, tone) => `min-h-11 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? `${tone} text-white` : 'border-line bg-card text-ink hover:border-brand-500'}`;
+
     return (
-        <PortalShell>
-            <section className="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 px-4 pb-20 pt-14 text-white">
-                <div className="mx-auto max-w-4xl text-center">
-                    <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">Find your next job in the UAE &amp; Gulf</h1>
-                    <p className="mt-3 text-indigo-100">Fresh jobs from top Gulf job sites in one place. Search, build an ATS-friendly resume and apply in minutes.</p>
-                    <form onSubmit={search} className="mx-auto mt-8 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-xl sm:flex-row">
-                        <label className="flex flex-1 items-center gap-2 px-3 text-slate-700">
-                            <Search size={18} className="text-slate-400" />
-                            <input value={form.keyword} onChange={(e) => setForm({ ...form, keyword: e.target.value })}
-                                placeholder="Job title or company, e.g. Warehouse, Data Entry"
-                                className="w-full bg-transparent py-3 outline-none placeholder:text-slate-400" />
+        <>
+            <section className="bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-4 pb-24 pt-12 text-white sm:pt-16">
+                <div className="mx-auto max-w-3xl text-center">
+                    <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">{t.headline}</h1>
+                    <p className="mx-auto mt-3 max-w-xl text-base text-indigo-100 sm:text-lg">{t.sub}</p>
+                    <form onSubmit={search} role="search" className="mx-auto mt-8 flex flex-col gap-2 rounded-2xl bg-white p-2 text-slate-900 shadow-xl sm:flex-row">
+                        <label className="flex flex-1 items-center gap-2 px-3">
+                            <span className="sr-only">{t.searchPh}</span>
+                            <Search size={20} className="shrink-0 text-slate-400" aria-hidden="true" />
+                            <input value={form.keyword} onChange={(e) => setForm({ ...form, keyword: e.target.value })} placeholder={t.searchPh} maxLength={40}
+                                className="min-h-12 w-full bg-transparent text-base outline-none placeholder:text-slate-500" />
                         </label>
-                        <label className="flex items-center gap-2 border-t px-3 text-slate-700 sm:border-l sm:border-t-0">
-                            <MapPin size={18} className="text-slate-400" />
-                            <select value={form.emirate} onChange={(e) => setForm({ ...form, emirate: e.target.value })} className="bg-transparent py-3 outline-none">
-                                <option value="">All UAE</option>
+                        <label className="flex items-center gap-2 border-t border-slate-200 px-3 sm:border-l sm:border-t-0">
+                            <span className="sr-only">{t.location}</span>
+                            <MapPin size={20} className="shrink-0 text-slate-400" aria-hidden="true" />
+                            <select value={form.emirate} onChange={(e) => setForm({ ...form, emirate: e.target.value })} className="min-h-12 w-full bg-transparent text-base outline-none sm:w-44">
+                                <option value="">{t.allUae}</option>
                                 {EMIRATES.map((e) => <option key={e}>{e}</option>)}
                             </select>
                         </label>
-                        <button className="rounded-xl bg-indigo-600 px-8 py-3 font-semibold text-white hover:bg-indigo-700">Search</button>
+                        <button className="min-h-12 rounded-xl bg-brand-600 px-8 text-base font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">{t.search}</button>
                     </form>
+                    <p className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-indigo-100">
+                        <span className="flex items-center gap-2"><Sparkles size={16} aria-hidden="true" /> {t.trust1}</span>
+                        <span className="flex items-center gap-2"><Wallet size={16} aria-hidden="true" /> {t.trust2}</span>
+                        <span className="flex items-center gap-2"><ShieldCheck size={16} aria-hidden="true" /> {t.trust3}</span>
+                    </p>
                 </div>
             </section>
 
-            <main className="mx-auto -mt-8 max-w-6xl px-4">
-                <div className="flex gap-2 overflow-x-auto pb-2">
-                    {CHIPS.map((c) => (
-                        <button key={c.label} onClick={() => go(c.keyword, form.emirate)}
-                            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium shadow-sm transition ${query.keyword === c.keyword
-                                ? 'border-indigo-600 bg-indigo-600 text-white'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'}`}>
-                            {c.label}
-                        </button>
-                    ))}
+            <main className="mx-auto -mt-10 max-w-6xl px-4">
+                <section aria-label={t.popular} className="rounded-2xl border border-line bg-card p-4 shadow-sm">
+                    <p className="mb-3 text-sm font-semibold text-soft">{t.popular}</p>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                        <button onClick={() => go('', form.emirate)} aria-pressed={!query.keyword} className={pill(!query.keyword, 'border-brand-600 bg-brand-600')}>{t.allJobs}</button>
+                        {CHIPS.map((c) => (
+                            <button key={c} onClick={() => go(c, form.emirate)} aria-pressed={query.keyword === c} className={`${pill(query.keyword === c, 'border-brand-600 bg-brand-600')} whitespace-nowrap`}>
+                                <span aria-hidden="true">{CHIP_ICONS[c]}</span> {c}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+                        {[['fresher', '🌱', t.fresher, 'border-emerald-700 bg-emerald-700'], ['visa', '✈️', t.visa, 'border-sky-700 bg-sky-700'], ['walkIn', '🚶', t.walkIn, 'border-amber-700 bg-amber-700']].map(([name, icon, label, tone]) => (
+                            <button key={name} onClick={() => toggleFilter(name)} aria-pressed={filters[name]} className={pill(filters[name], tone)}>{icon} {label}</button>
+                        ))}
+                    </div>
+                </section>
+
+                <div aria-live="polite" className="mt-4 space-y-3">
+                    {scraping && (
+                        <p className="flex items-center gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-900 dark:bg-brand-500/10 dark:text-brand-100">
+                            <span aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+                            {t.looking(query.keyword)}
+                        </p>
+                    )}
+                    {live === 'fresh' && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200">{t.loaded(query.keyword)}</p>}
+                    {(live === 'failed' || live === 'busy' || notice) && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{notice || t.busy}</p>}
+                    {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{t.loadError}</p>}
                 </div>
 
-                <p className="mt-6 text-sm text-slate-500">{loading && jobs.length === 0 ? 'Loading jobs…' : `${total} jobs found`}</p>
+                <h2 className="mt-6 text-sm font-medium text-soft">{loading && jobs.length === 0 ? t.loading : t.found(total)}</h2>
 
-                {(live === 'queued' || live === 'running') && (
-                    <p className="mt-4 flex items-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
-                        <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-400 border-t-transparent" />
-                        Looking for the latest &ldquo;{query.keyword}&rdquo; jobs on Gulf job sites. New jobs will show up here by themselves (about 1-3 minutes).
-                    </p>
+                {loading && jobs.length === 0 ? (
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((n) => <JobCardSkeleton key={n} />)}</div>
+                ) : jobs.length === 0 && !scraping && !error ? (
+                    <div className="mt-4 rounded-2xl border border-line bg-card p-8 text-center">
+                        <p className="text-lg font-semibold">{t.emptyTitle}</p>
+                        <p className="mt-1 text-soft">{t.emptyHint}</p>
+                        <div className="mt-4 flex flex-wrap justify-center gap-2">
+                            {['Warehouse', 'Data Entry', 'Driver'].map((c) => <button key={c} onClick={() => go(c, '')} className={pill(false)}>{CHIP_ICONS[c]} {c}</button>)}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{jobs.map((job) => <JobCard key={job.id} job={job} />)}</div>
                 )}
-                {live === 'fresh' && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">Latest &ldquo;{query.keyword}&rdquo; jobs are loaded.</p>}
-                {(live === 'failed' || live === 'busy') && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">We could not fetch new jobs right now, so you see saved jobs. Please try again in a few minutes.</p>}
-                {notice && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{notice}</p>}
-
-                {error && <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-700">Could not load jobs. Please try again in a minute.</p>}
-                {!loading && !error && jobs.length === 0 && live !== 'queued' && live !== 'running' && (
-                    <p className="mt-6 rounded-xl bg-white p-8 text-center text-slate-500 dark:bg-white/5">No jobs match this search yet. Try a shorter keyword or another emirate.</p>
-                )}
-
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {jobs.map((job) => (
-                        <Link key={job.id} to={`/jobs/${job.id}`}
-                            className="group flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md dark:border-white/10 dark:bg-white/5">
-                            <h2 className="line-clamp-2 text-lg font-semibold group-hover:text-indigo-600">{job.title}</h2>
-                            <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
-                                <p className="flex items-center gap-2"><Building2 size={15} /> {job.company}</p>
-                                <p className="flex items-center gap-2"><MapPin size={15} /> {job.location}</p>
-                                <p className="flex items-center gap-2"><Clock size={15} /> {timeAgo(job.createdAt)}</p>
-                            </div>
-                            <JobBadges job={job} />
-                        </Link>
-                    ))}
-                </div>
 
                 {jobs.length < total && (
                     <div className="mt-8 text-center">
-                        <button disabled={loading} onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))}
-                            className="rounded-xl border border-slate-300 bg-white px-6 py-3 font-medium hover:border-indigo-400 disabled:opacity-60 dark:border-white/20 dark:bg-white/5">
-                            {loading ? 'Loading…' : 'Load more jobs'}
+                        <button disabled={loading} onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))} className="min-h-12 rounded-xl border border-line bg-card px-8 font-medium hover:border-brand-500 disabled:opacity-60">
+                            {loading ? t.loading : t.loadMore}
                         </button>
                     </div>
                 )}
 
-                <section className="mt-16 flex flex-col items-center justify-between gap-4 rounded-3xl bg-gradient-to-r from-indigo-50 to-violet-50 p-8 dark:from-indigo-500/10 dark:to-violet-500/10 sm:flex-row">
+                <section className="mt-16 flex flex-col items-start justify-between gap-4 rounded-3xl bg-gradient-to-r from-brand-50 to-violet-50 p-8 dark:from-brand-500/10 dark:to-violet-500/10 sm:flex-row sm:items-center">
                     <div>
-                        <h3 className="flex items-center gap-2 text-xl font-bold"><FileText size={22} className="text-indigo-600" /> No resume yet?</h3>
-                        <p className="mt-1 text-slate-600 dark:text-slate-300">Fill one simple form and get an ATS-friendly resume that employers&apos; software can read.</p>
+                        <h2 className="flex items-center gap-2 text-xl font-bold"><FileText size={22} className="text-brand-600" aria-hidden="true" /> {t.resumeTitle}</h2>
+                        <p className="mt-1 max-w-xl text-soft">{t.resumeText}</p>
                     </div>
-                    <Link to="/dashboard?tab=builder" className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700">
-                        Build my resume <ArrowRight size={18} />
+                    <Link to="/dashboard?tab=builder" className="flex min-h-12 items-center gap-2 rounded-xl bg-brand-600 px-6 font-semibold text-white hover:bg-brand-700">
+                        {t.resumeBtn} <ArrowRight size={18} aria-hidden="true" />
                     </Link>
                 </section>
             </main>
-        </PortalShell>
+        </>
     );
+}
+
+export default function PublicJobs() {
+    return <PortalShell><Home /></PortalShell>;
 }
