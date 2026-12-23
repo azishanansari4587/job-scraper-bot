@@ -121,3 +121,16 @@ test('analyzeJob combines rule scam risk with strict LLM analysis JSON and weigh
     assert.deepEqual(res.analysis.matchedSkills, ['Node.js', 'MySQL']);
     assert.deepEqual(res.analysis.missingSkills, ['Docker']);
 });
+
+test('taxonomy routes warehouse, data entry and ecommerce jobs to their own sub-categories', () => {
+    const cases = [
+        ['Warehouse Assistant', 'Picking, packing, forklift', 'WAREHOUSE'],
+        ['Data Entry Operator', 'Back office typing', 'DATA_ENTRY'],
+        ['E-commerce Operator', 'Amazon and Noon catalog listing', 'ECOM_OPS'],
+    ];
+    for (const [title, description, sub] of cases) {
+        const r = classifyJobByRules({ title, description });
+        assert.equal(r.category, 'NON_IT');
+        assert.equal(r.subCategory, sub);
+    }
+});

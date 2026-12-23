@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const router = express.Router();
 const { Application, Job, UserProfile } = require('../../models');
+const { Op } = require('sequelize');
+const config = require('../../config/env');
 const { requireAuth } = require('../middleware/auth');
 const { sendApplicationEmail } = require('../../notifications/applicationMailer');
 
@@ -18,7 +20,7 @@ router.get('/', async (req, res) => {
 
         const jobIds = [...new Set(apps.map((a) => a.jobId))];
         const jobs = jobIds.length
-            ? await Job.findAll({ where: { id: jobIds, userId: req.user.id } })
+            ? await Job.findAll({ where: { id: jobIds, userId: { [Op.in]: [req.user.id, config.scheduler.ownerUserId] } } })
             : [];
         const jobMap = new Map(jobs.map((j) => [j.id, j]));
 
@@ -66,7 +68,7 @@ router.post('/:id/approve-and-send', async (req, res) => {
             return res.status(409).json({ success: false, error: 'Application has already been sent.' });
         }
 
-        const job = await Job.findOne({ where: { id: application.jobId, userId: req.user.id } });
+        const job = await Job.findOne({ where: { id: application.jobId, userId: { [Op.in]: [req.user.id, config.scheduler.ownerUserId] } } });
         if (!job) {
             return res.status(404).json({ success: false, error: 'Associated job not found' });
         }
@@ -111,7 +113,7 @@ router.post('/:id/approve-and-send', async (req, res) => {
                 messageId: sendResult.messageId,
                 error: null,
             });
-            await job.update({ status: 'applied', autoApplied: false });
+            if (job.userId === req.user.id) await job.update({ status: 'applied', autoApplied: false });
 
             return res.json({
                 success: true,

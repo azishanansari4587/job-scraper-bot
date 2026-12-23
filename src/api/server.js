@@ -9,6 +9,8 @@ function createServer() {
     const app = express();
 
     // Middleware
+    // Behind nginx/Cloudflare set TRUST_PROXY=1 (number of proxies) so req.ip is the visitor, not the proxy.
+    if (/^\d+$/.test(process.env.TRUST_PROXY || '')) app.set('trust proxy', Number(process.env.TRUST_PROXY));
     app.use(cors());
     app.use(express.json());
 
@@ -18,6 +20,7 @@ function createServer() {
     });
 
     // Routes
+    app.use('/api/public', require('./routes/publicRoutes')); // no auth: read-only job pool
     app.use('/api/jobs', jobRoutes);
     app.use('/api/scrape', scrapeRoutes);
     app.use('/api/profile', require('./routes/profileRoutes'));

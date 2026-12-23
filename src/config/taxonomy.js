@@ -19,8 +19,23 @@ const NON_IT_KEYWORDS = [
     'sales executive', 'business development', 'customer service', 'customer support',
     'admin', 'coordinator', 'front desk', 'receptionist', 'secretary', 'office assistant',
     'procurement', 'purchasing', 'buyer', 'merchandiser', 'merchandising', 'export sales',
-    'e-commerce', 'ecommerce', 'marketing', 'accountant', 'finance', 'hr', 'human resources',
-    'logistics', 'warehouse', 'hospitality', 'retail', 'telecaller', 'telesales',
+    'marketing', 'accountant', 'finance', 'hr', 'human resources',
+    'logistics', 'hospitality', 'retail', 'telecaller', 'telesales',
+];
+
+const WAREHOUSE_KEYWORDS = [
+    'warehouse', 'storekeeper', 'store keeper', 'forklift', 'picker', 'packer', 'pick and pack',
+    'inventory', 'stock controller', 'loader', 'dispatch', 'material handler', 'godown',
+];
+
+const DATA_ENTRY_KEYWORDS = [
+    'data entry', 'data encoder', 'encoder', 'back office', 'back-office', 'typist',
+    'document controller', 'mis executive', 'order processing', 'data operator',
+];
+
+const ECOM_OPS_KEYWORDS = [
+    'e-commerce', 'ecommerce', 'amazon', 'noon', 'shopify', 'online store', 'marketplace',
+    'catalog', 'catalogue', 'listing', 'order fulfillment', 'seller central',
 ];
 
 const titleClassificationCache = new Map();
@@ -39,13 +54,17 @@ function countMatches(text, keywords) {
 /**
  * Deterministic rule-based classification:
  * category = IT | NON_IT | UNKNOWN
- * subCategory = IT_SUPPORT | WEB | NON_IT | OTHER
+ * subCategory = IT_SUPPORT | WEB | WAREHOUSE | DATA_ENTRY | ECOM_OPS | NON_IT | OTHER
  */
 function classifyJobByRules(job) {
     const title = (job?.title || '').toLowerCase();
     const desc = (job?.description || '').toLowerCase().slice(0, 1500);
 
+    // Specific blue-collar groups come first so they win ties against generic NON_IT.
     const scores = {
+        WAREHOUSE: countMatches(title, WAREHOUSE_KEYWORDS) * 3 + countMatches(desc, WAREHOUSE_KEYWORDS),
+        DATA_ENTRY: countMatches(title, DATA_ENTRY_KEYWORDS) * 3 + countMatches(desc, DATA_ENTRY_KEYWORDS),
+        ECOM_OPS: countMatches(title, ECOM_OPS_KEYWORDS) * 3 + countMatches(desc, ECOM_OPS_KEYWORDS),
         IT_SUPPORT: countMatches(title, IT_SUPPORT_KEYWORDS) * 3 + countMatches(desc, IT_SUPPORT_KEYWORDS),
         WEB: countMatches(title, WEB_KEYWORDS) * 3 + countMatches(desc, WEB_KEYWORDS),
         NON_IT: countMatches(title, NON_IT_KEYWORDS) * 3 + countMatches(desc, NON_IT_KEYWORDS),
@@ -62,7 +81,8 @@ function classifyJobByRules(job) {
         return { category: 'IT', subCategory: topGroup, score: topScore, source: 'rules' };
     }
 
-    return { category: 'NON_IT', subCategory: 'NON_IT', score: topScore, source: 'rules' };
+    const subCategory = ['WAREHOUSE', 'DATA_ENTRY', 'ECOM_OPS'].includes(topGroup) ? topGroup : 'NON_IT';
+    return { category: 'NON_IT', subCategory, score: topScore, source: 'rules' };
 }
 
 /**
@@ -88,14 +108,14 @@ async function classifyJob(job, options = {}) {
     try {
         const prompt = `Classify this UAE job into:
 - category: "IT" or "NON_IT"
-- subCategory: "IT_SUPPORT" (IT support/helpdesk/desktop/network), "WEB" (web/frontend/backend/fullstack/software dev), "NON_IT" (sales/BD/customer service/admin/procurement/export/ecommerce), or "OTHER".
+- subCategory: "IT_SUPPORT" (IT support/helpdesk/desktop/network), "WEB" (web/frontend/backend/fullstack/software dev), "WAREHOUSE" (warehouse/storekeeper/picker/packer/forklift), "DATA_ENTRY" (data entry/back office/encoder), "ECOM_OPS" (ecommerce/marketplace operations/catalog), "NON_IT" (sales/BD/customer service/admin/procurement/export), or "OTHER".
 Title: "${job.title}"
 Snippet: "${(job.description || '').slice(0, 400)}"
-Return strict JSON: {"category":"IT"|"NON_IT","subCategory":"IT_SUPPORT"|"WEB"|"NON_IT"|"OTHER"}`;
+Return strict JSON: {"category":"IT"|"NON_IT","subCategory":"IT_SUPPORT"|"WEB"|"WAREHOUSE"|"DATA_ENTRY"|"ECOM_OPS"|"NON_IT"|"OTHER"}`;
 
         const res = await generateJSON(prompt, null, { temperature: 0, ...options });
         const category = res?.category === 'IT' || res?.category === 'NON_IT' ? res.category : 'UNKNOWN';
-        const validSubs = ['IT_SUPPORT', 'WEB', 'NON_IT', 'OTHER'];
+        const validSubs = ['IT_SUPPORT', 'WEB', 'WAREHOUSE', 'DATA_ENTRY', 'ECOM_OPS', 'NON_IT', 'OTHER'];
         const subCategory = validSubs.includes(res?.subCategory)
             ? res.subCategory
             : (category === 'NON_IT' ? 'NON_IT' : 'OTHER');
@@ -180,6 +200,9 @@ module.exports = {
     IT_SUPPORT_KEYWORDS,
     WEB_KEYWORDS,
     NON_IT_KEYWORDS,
+    WAREHOUSE_KEYWORDS,
+    DATA_ENTRY_KEYWORDS,
+    ECOM_OPS_KEYWORDS,
     classifyJobByRules,
     classifyJob,
     classifyFresherFitByRules,

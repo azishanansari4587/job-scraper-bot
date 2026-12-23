@@ -5,6 +5,8 @@ import { setupAxiosInterceptors } from './services/api';
 import LandingPage from './components/landing/LandingPage';
 import DocsPage from './components/landing/DocsPage';
 import Dashboard from './Dashboard';
+import PublicJobs from './components/portal/PublicJobs';
+import PublicJobDetail from './components/portal/PublicJobDetail';
 
 /* New Footer Pages */
 import FeaturesPage from './components/landing/pages/FeaturesPage';
@@ -50,11 +52,16 @@ export default function App() {
                                 <Navigate to="/dashboard" replace />
                             </SignedIn>
                             <SignedOut>
-                                <LandingPage />
+                                <PublicJobs />
                             </SignedOut>
                         </>
                     }
                 />
+
+                {/* Public job portal (works signed in or out) */}
+                <Route path="/jobs" element={<PublicJobs />} />
+                <Route path="/jobs/:id" element={<PublicJobDetail />} />
+                <Route path="/about" element={<LandingPage />} />
 
                 {/* Protected Dashboard */}
                 <Route

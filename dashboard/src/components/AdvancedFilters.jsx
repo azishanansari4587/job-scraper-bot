@@ -27,7 +27,10 @@ const SUBCATEGORIES = {
         { key: 'OTHER', label: 'Other IT' },
     ],
     NON_IT: [
-        { key: 'NON_IT', label: 'Sales / BD / Admin / Proc / E-com' },
+        { key: 'WAREHOUSE', label: 'Warehouse / Store / Logistics' },
+        { key: 'DATA_ENTRY', label: 'Data Entry / Back Office' },
+        { key: 'ECOM_OPS', label: 'E-commerce Operator' },
+        { key: 'NON_IT', label: 'Sales / BD / Admin / Procurement' },
         { key: 'OTHER', label: 'Other Non-IT' },
     ],
 };

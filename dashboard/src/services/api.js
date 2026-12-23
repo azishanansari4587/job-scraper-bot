@@ -294,3 +294,27 @@ export async function fetchSkillGap(includeExperienced = false) {
     const { data } = await api.get('/jobs/skill-gap', { params: { includeExperienced: includeExperienced ? 'true' : 'false' } });
     return data;
 }
+
+
+// ─── PUBLIC PORTAL (no login needed) ───
+export async function fetchPublicJobs(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null));
+    const { data } = await api.get('/public/jobs', { params: clean });
+    return data;
+}
+
+export async function fetchPublicJob(id) {
+    const { data } = await api.get(`/public/jobs/${id}`);
+    return data;
+}
+
+// Starts a live scrape for what the visitor searched; returns { status }.
+export async function startLiveSearch({ keyword, emirate }) {
+    const { data } = await api.post('/public/search', { keyword, emirate });
+    return data;
+}
+
+export async function fetchLiveStatus({ keyword, emirate }) {
+    const { data } = await api.get('/public/search/status', { params: { keyword, emirate: emirate || undefined } });
+    return data;
+}

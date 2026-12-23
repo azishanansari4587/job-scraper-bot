@@ -17,7 +17,7 @@ import { Sun, Moon, Zap, Menu, X } from 'lucide-react';
 
 export default function Dashboard() {
     const { user } = useUser();
-    const [activeTab, setActiveTab] = useState('jobs'); // 'jobs' | 'resume'
+    const [activeTab, setActiveTab] = useState(new URLSearchParams(window.location.search).get('tab') || 'jobs'); // 'jobs' | 'resume' | 'builder' | 'applications' ...
     const [jobs, setJobs] = useState([]);
     const [stats, setStats] = useState(null);
     const [pagination, setPagination] = useState({});
